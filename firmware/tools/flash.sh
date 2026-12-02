@@ -14,7 +14,20 @@ BIN="${1:-.pio/build/ucap/firmware.bin}"
 PORT="${2:-}"
 [ -f "$BIN" ] || { echo "no such file: $BIN (build first: pio run)" >&2; exit 1; }
 
-in_dfu() { dfu-util -l 2>/dev/null | grep -q '0483:df11'; }
+# dfu-util -l can occasionally hang in libusb while a device is mid-
+# enumeration; give each probe a 5 s watchdog so the script never stalls.
+in_dfu() {
+  local out
+  out=$(
+    dfu-util -l 2>/dev/null &
+    pid=$!
+    ( sleep 5; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+    watchdog=$!
+    wait "$pid" 2>/dev/null
+    kill "$watchdog" 2>/dev/null
+  )
+  grep -q '0483:df11' <<<"$out"
+}
 
 if ! in_dfu; then
   if [ -z "$PORT" ]; then
