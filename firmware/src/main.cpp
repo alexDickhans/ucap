@@ -1,4 +1,5 @@
 #include "adc_diag.h"
+#include "bootloader.h"
 #include "board_pins.h"
 #include "bus_i2c.h"
 #include "cap_sense.h"
@@ -34,6 +35,8 @@ TofFrame g_tof_frames[TofBank::kMax] = {};
 } // namespace
 
 void setup() {
+  stat_led_init();
+  stat_led_boot_begin(); /* solid while powering up */
   Serial.begin(115200);
   const uint32_t t0 = millis();
   while (!Serial && (millis() - t0) < 2000) {
@@ -42,9 +45,6 @@ void setup() {
 
   Serial.println(F("uCap v1"));
   Serial.println(F("pins: PA0 charge, PA1 COMP1_INP, PA4 COMP1_INM, PA5 LED"));
-
-  stat_led_init();
-  stat_led_set(true);
 
   cap_sense_init();
   adc_diag_init();
@@ -55,6 +55,7 @@ void setup() {
   g_mag = &mag;
   if (g_mag->begin()) {
     Serial.println(F("LIS3MDL ok on I2C0 (J3)"));
+    stat_led_event(LedEvent::SensorFound);
   } else {
     Serial.println(F("LIS3MDL missing on I2C0"));
   }
@@ -67,11 +68,17 @@ void setup() {
   g_tof.begin(tof_buses);
   Serial.print(F("VL53L5CX present: "));
   Serial.println(g_tof.presentCount());
+  for (unsigned i = 0; i < g_tof.presentCount(); ++i) {
+    stat_led_event(LedEvent::SensorFound);
+  }
 
-  stat_led_set(false);
+  stat_led_boot_end();
 }
 
 void loop() {
+  bootloader_poll_serial();
+  stat_led_poll_usb_host();
+  stat_led_update();
   CapSample cap = cap_sense_measure();
   AdcDiagSample adc = adc_diag_read();
   MagSample mag{};
@@ -87,7 +94,6 @@ void loop() {
   const uint32_t now = millis();
   if (now - g_last_print_ms >= 200) {
     g_last_print_ms = now;
-    stat_led_toggle();
 
     Serial.print(F("C_fF="));
     if (cap.valid) {
