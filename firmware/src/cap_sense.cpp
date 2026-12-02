@@ -9,7 +9,8 @@
  *
  * PA1 = COMP1_INP, PA4 = COMP1_INM (INMSEL = 0b0110 → PA4 per RM0440).
  *
- * TIM2 runs unprescaled at the full timer clock (170 MHz → ~5.9 ns/tick).
+ * TIM2 runs unprescaled at the full timer clock (150 MHz with the generic
+ * clock setup → ~6.7 ns/tick; 170 MHz → ~5.9 ns if the PLL is raised).
  * It is 32-bit, so even the 50 ms timeout uses < 0.2% of its range and no
  * prescaling is ever needed. COMP1_OUT is routed to TIM2 TI1 (TISEL) and
  * latched into CCR1 by hardware input capture, so the count does not
