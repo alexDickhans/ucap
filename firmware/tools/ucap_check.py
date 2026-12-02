@@ -29,6 +29,7 @@ import glob
 import json
 import os
 import pathlib
+import queue
 import select
 import statistics
 import sys
@@ -97,6 +98,9 @@ class Sensor:
         self.med_max = None
 
     def on_grid(self, g, now: float) -> None:
+        # seq gaps while we're continuously connected are real drops. A lower
+        # seq means the board rebooted; last_seq is also cleared on reconnect
+        # (frames made while no host had the port open are never sent).
         if self.last_seq is not None and g.seq > self.last_seq + 1:
             self.dropped += g.seq - self.last_seq - 1
         self.last_seq = g.seq
@@ -146,6 +150,7 @@ class Board:
         self.boot: list[str] = []
         self.last_rx = 0.0
         self.lock = threading.Lock()
+        self.emit = lambda msg: None        # set by Registry: push to browsers
         self.cap_hist: deque = deque()      # (t, pF)
         self.mag_hist: deque = deque()      # (t, x, y, z) uT
         self._reset_checks_unlocked()
@@ -156,6 +161,11 @@ class Board:
         self.cap_peak_rise = 0.0
         self.mag_lo = None                  # per-axis min / max since reset
         self.mag_hi = None
+
+    def on_connect(self) -> None:
+        with self.lock:
+            for s in self.sensors:
+                s.last_seq = None
 
     def reset_tests(self) -> None:
         with self.lock:
@@ -173,6 +183,10 @@ class Board:
             if g is not None:
                 if 0 <= g.index < len(self.sensors):
                     self.sensors[g.index].on_grid(g, now)
+                    # Push every frame to the page as it arrives (full rate).
+                    self.emit({'t': 'tof', 'id': self.id, 'i': g.index, 'seq': g.seq,
+                               'w': g.width, 'h': g.height,
+                               'mm': g.distance_mm, 'st': g.status})
                 if g.simulated:
                     self.simulated |= set(g.simulated)
                 return
@@ -269,6 +283,28 @@ class Registry:
         self.fixed = fixed
         self.boards: dict[str, Board] = {}
         self.lock = threading.Lock()
+        self.subs: list[queue.Queue] = []
+        self.subs_lock = threading.Lock()
+
+    def publish(self, msg: dict) -> None:
+        with self.subs_lock:
+            subs = list(self.subs)
+        for q in subs:
+            try:
+                q.put_nowait(msg)
+            except queue.Full:
+                pass  # slow browser: drop this frame rather than lag
+
+    def subscribe(self) -> queue.Queue:
+        q: queue.Queue = queue.Queue(maxsize=600)
+        with self.subs_lock:
+            self.subs.append(q)
+        return q
+
+    def unsubscribe(self, q: queue.Queue) -> None:
+        with self.subs_lock:
+            if q in self.subs:
+                self.subs.remove(q)
 
     def discover(self) -> None:
         paths = self.fixed or sorted(glob.glob('/dev/cu.usbmodem*') + glob.glob('/dev/ttyACM*'))
@@ -277,6 +313,7 @@ class Registry:
                 known = p in self.boards
                 if not known:
                     self.boards[p] = Board(p)
+                    self.boards[p].emit = self.publish
             if not known:
                 threading.Thread(target=reader, args=(self.boards[p],), daemon=True).start()
 
@@ -309,6 +346,7 @@ def reader(board: Board) -> None:
             time.sleep(1.0)
             continue
         board.connected, board.error = True, ''
+        board.on_connect()
         buf = b''
         try:
             while True:
@@ -513,6 +551,17 @@ function renderMag(el,b){
   el.querySelector('.checks').innerHTML=[['detected','Detected at power-up'],['plausible','|B| between 20 and 100 µT (Earth’s field + local)'],['change',`Change seen (an axis moved ≥ 10 µT) — bring a magnet close or rotate the board`]].map(([k,x])=>`<li class="${m.checks[k]?'y':'n'}">${x}</li>`).join('');
   const v=el.querySelector('.verdict');v.textContent=m.pass?'PASS':'';v.className='verdict '+(m.pass?'pass':'');
 }
+// Draw one frame into a panel's heat map. Frames arrive as 'tof' events at the
+// sensor rate and are drawn on the next animation frame (up to the display rate).
+function drawGrid(pn,f){
+  ensureCells(pn,f.w,f.h);
+  let mx=0;for(let z=0;z<f.mm.length;z++)if(VALID.has(f.st[z])&&f.mm[z]>mx)mx=f.mm[z];
+  const sel=+$('#range').value;const range=sel||Math.max(300,(mx||1000)*1.1);
+  for(let z=0;z<f.mm.length;z++){const c=pn.cells[z],d=f.mm[z],code=f.st[z];c.dataset.mm=d;c.dataset.st=code;
+    if(VALID.has(code)&&d>0){const rgb=color(1-d/range);c.classList.remove('inv');c.style.background=`rgb(${rgb})`;c.style.color=ink(rgb);c.textContent=d}
+    else{c.classList.add('inv');c.style.background='';c.style.color='';c.textContent=code===255?'×':String(code)}}
+  pn.seq=f.seq;pn.drawn=(pn.drawn||0)+1;
+}
 function renderSensor(pn,s,i){
   const st=pn.root.querySelector('.st'),note=pn.root.querySelector('.note'),v=pn.root.querySelector('.verdict');
   const g=s.grid;
@@ -522,11 +571,9 @@ function renderSensor(pn,s,i){
   else{st.textContent=`${fmt(s.fps,1)} fps · ${g.w}×${g.h}`;st.className='chip st ok';note.textContent='';}
   v.textContent=s.pass?'PASS':'';v.className='verdict '+(s.pass?'pass':'');
   const grid=pn.root.querySelector('.grid');grid.style.display=g?'':'none';grid.style.opacity=s.stale?0.35:1;
-  if(g){ensureCells(pn,g.w,g.h);
-    const sel=+$('#range').value;const range=sel||Math.max(300,(g.max||1000)*1.1);
-    for(let z=0;z<g.mm.length;z++){const c=pn.cells[z],d=g.mm[z],code=g.st[z];c.dataset.mm=d;c.dataset.st=code;
-      if(VALID.has(code)&&d>0){const rgb=color(1-d/range);c.classList.remove('inv');c.style.background=`rgb(${rgb})`;c.style.color=ink(rgb);c.textContent=d}
-      else{c.classList.add('inv');c.style.background='';c.style.color='';c.textContent=code===255?'×':String(code)}}}
+  // Frames normally come from 'tof' events; the snapshot only fills in when
+  // none arrived recently (page just opened, or frames stopped).
+  if(g&&(!pn.evt||performance.now()-pn.evt>300))drawGrid(pn,g);
   pn.root.querySelector('.stats').innerHTML=g?`<span>valid <b>${g.valid}/${g.n}</b></span><span>min <b>${fmt(g.min)}</b></span><span>median <b>${fmt(g.median)}</b></span><span>max <b>${fmt(g.max)}</b> mm</span><span>dropped <b>${s.dropped}</b></span>`:'';
   const c=s.checks;pn.root.querySelector('.checks').innerHTML=[
     ['detected','Detected at power-up'],['streaming',`Streaming ≥ 10 fps`],['valid','≥ 75% of zones valid'],['motion',`Motion seen (median moved ${fmt(s.swing)} / 100 mm) — wave a hand over it`]]
@@ -545,9 +592,15 @@ document.addEventListener('mousemove',e=>{
   tip.style.display='block';tip.style.left=Math.min(innerWidth-190,e.clientX+12)+'px';tip.style.top=(e.clientY+12)+'px'});
 $('#reset').onclick=()=>fetch('/reset',{method:'POST'});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawBar);drawBar();
-let last=[];$('#range').onchange=()=>render(last);
+let last=[];$('#range').onchange=()=>{render(last);for(const k in latest){const [id,i]=k.split('/');const cd=cards[id];if(cd)drawGrid(cd.panels[+i],latest[k])}};
+const pending={},latest={};let raf=0,drawCount=0,drawT0=performance.now(),drawRate=0;
+function flush(){raf=0;for(const k in pending){const f=pending[k];delete pending[k];const cd=cards[f.id];if(!cd)continue;
+  const pn=cd.panels[f.i];if(!pn)continue;pn.evt=performance.now();drawGrid(pn,f);drawCount++}
+  const now=performance.now();if(now-drawT0>=1000){drawRate=drawCount*1000/(now-drawT0);drawCount=0;drawT0=now}}
 const es=new EventSource('/events');
-es.onmessage=e=>{last=JSON.parse(e.data);render(last)};
+es.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.t==='tof'){const k=m.id+'/'+m.i;pending[k]=m;latest[k]=m;if(!raf)raf=requestAnimationFrame(flush);return}
+  last=m.b;render(last);$('#status').textContent+=` · page drawing ${drawRate.toFixed(0)} frames/s`};
 es.onerror=()=>{$('#status').textContent='lost connection to ucap_check.py'};
 </script></body></html>
 """
@@ -589,14 +642,34 @@ def make_handler(reg: Registry):
                 self.send_header('Content-Type', 'text/event-stream')
                 self.send_header('Cache-Control', 'no-cache')
                 self.end_headers()
+                q = reg.subscribe()
                 try:
+                    next_snap = 0.0
                     while True:
-                        data = json.dumps(reg.snapshot())
-                        self.wfile.write(f'data: {data}\n\n'.encode())
+                        now = time.time()
+                        if now >= next_snap:
+                            # Checks, stats, trends: 10 times a second is plenty.
+                            snap = json.dumps({'t': 'snap', 'b': reg.snapshot()})
+                            self.wfile.write(f'data: {snap}\n\n'.encode())
+                            next_snap = now + 0.1
+                        try:
+                            msg = q.get(timeout=max(0.0, next_snap - time.time()))
+                        except queue.Empty:
+                            self.wfile.flush()
+                            continue
+                        # ToF frames: forward as they arrive, batched per flush.
+                        out = [msg]
+                        while True:
+                            try:
+                                out.append(q.get_nowait())
+                            except queue.Empty:
+                                break
+                        self.wfile.write(''.join(f'data: {json.dumps(m)}\n\n' for m in out).encode())
                         self.wfile.flush()
-                        time.sleep(0.1)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+                finally:
+                    reg.unsubscribe(q)
             else:
                 self.send_error(404)
 
