@@ -62,9 +62,6 @@ python3 tools/cap_plot.py           # live capacitance graph at http://localhost
 python3 tools/cap_plot.py --csv log.csv
 ```
 
-`tools/serial_bridge.py` forwards the port to a VM over TCP when USB
-passthrough misbehaves (see AGENTS.md, "Testing on a Parallels VM").
-
 Output never blocks the firmware. The core's USB transmit ring is only
 128 bytes, and `Serial.write()`/`flush()` can wait forever if a host
 abandons a transfer. Telemetry goes through `UsbLine` (`src/usb_line.cpp`),
