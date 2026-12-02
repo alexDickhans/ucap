@@ -93,6 +93,35 @@ J2 is a 3-pin JST SH with the Raspberry Pi debug pinout: 1 SWCLK, 2 GND,
 GND → GND; power the board from its own USB). Use OpenOCD with
 `target/stm32g4x.cfg` and `reset_config none`.
 
+## Testing on a Parallels VM
+
+Parallels USB passthrough is unreliable with this board. After a
+re-enumeration (every flash) or rapid port open/close, it handed the
+board back to the Mac while leaving a dead copy in the VM: `lsusb` and
+`/dev/ttyACM0` are still there, the port opens, no data arrives, and
+writes such as `B` vanish. Don't mistake that for a firmware hang. Check
+whether the Mac has `/dev/cu.usbmodem*` and data. Keep the board on the
+Mac and forward its serial port instead:
+
+```bash
+# Mac (bind to the Parallels host-only address, never 0.0.0.0):
+python3 firmware/tools/serial_bridge.py serve --bind 10.211.55.2
+# VM:
+python3 serial_bridge.py pty --host 10.211.55.2      # creates /tmp/ucap_tty
+ros2 launch ucap_sensor ucap.launch.py port:=/tmp/ucap_tty
+```
+
+Bytes flow both ways, so `B` and the `cap_test` commands work through it.
+Flash from the Mac (`tools/flash.sh`), not the VM.
+
+Other VM pitfalls:
+- Non-interactive ssh commands must `source /opt/ros/<distro>/setup.bash`
+  themselves (with `set +u`: setup.bash trips `set -u`).
+- A background `ros2 launch` in a non-interactive shell ignores SIGINT.
+  Stop it with `kill -TERM <pid>`, and don't `pkill -f` a pattern that
+  also appears in your own ssh command line (it kills your shell).
+- ROS 2 Lyrical's logger has `warning()`, not `warn()`.
+
 ## Checking the board after flashing
 
 - The app enumerates as `/dev/cu.usbmodem<serial>1` (macOS) or `/dev/ttyACM*`
@@ -107,6 +136,10 @@ GND → GND; power the board from its own USB). Use OpenOCD with
 - `cap_test` accepts newline-terminated commands on the serial port:
   `h0`–`h7` sets COMP1 hysteresis (×10 mV), `f0`–`f15` sets the TIM2 IC1
   glitch filter. Use these to tune on hardware without reflashing.
+- Every telemetry line ends with `usb_drop=<n> usb_rst=<n>`: lines the
+  firmware dropped because USB TX had no room, and USB-stack restarts by the
+  stall watchdog since boot. Both should stay 0; a rising `usb_rst` means a
+  host is holding the port open without reading.
 - Read the port with one program at a time. `cat` plus `cap_plot.py` (or the
   ROS node) each get part of the stream and lines come out garbled.
 - `python3 tools/cap_plot.py` serves a live graph at http://localhost:8765
