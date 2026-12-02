@@ -1,0 +1,162 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='838' height='770' viewBox='0 0 838 770'>
+<title>uCap v1 top view</title><desc>Dimensioned top view: outline, mounting holes, connectors and keep-outs.</desc>
+<rect x='0' y='0' width='838' height='770' fill='#ffffff'/>
+<rect x='110.0' y='230.0' width='398.3' height='390.0' rx='32.0' stroke='#111111' fill='#fbfbfb' stroke-width='2'/>
+<line x1='110.0' y1='620.0' x2='136.0' y2='620.0' stroke='#1c5cab' stroke-width='1.2'/>
+<line x1='110.0' y1='620.0' x2='110.0' y2='594.0' stroke='#1c5cab' stroke-width='1.2'/>
+<circle cx='110.0' cy='620.0' r='3.0' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<text x='140.0' y='624.0' font-size='10' text-anchor='start' fill='#1c5cab' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>+X</text>
+<text x='110.0' y='590.0' font-size='10' text-anchor='middle' fill='#1c5cab' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>+Y</text>
+<text x='110.0' y='636.0' font-size='10' text-anchor='middle' fill='#1c5cab' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>(0, 0)</text>
+<rect x='116.6' y='543.5' width='23.4' height='47.4' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='128.0' y='596.4' width='29.1' height='14.7' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='279.5' y='464.7' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='282.3' y='529.5' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='298.6' y='529.5' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='295.7' y='497.2' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='289.3' y='234.6' width='23.4' height='47.4' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='293.6' y='284.4' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='468.1' y='340.3' width='23.4' height='47.4' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='488.7' y='284.4' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='113.8' y='374.0' width='73.6' height='36.8' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='468.1' y='462.2' width='23.4' height='47.4' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='488.7' y='406.3' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='305.6' y='340.3' width='23.4' height='47.4' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='297.7' y='410.4' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='279.5' y='497.2' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='165.7' y='432.6' width='14.7' height='29.1' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='242.4' y='407.6' width='53.8' height='30.4' rx='0.0' stroke='#111111' fill='#e6e6e6' stroke-width='1'/>
+<text x='269.3' y='420.8' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>D1</text>
+<text x='269.3' y='433.8' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>STAT LED</text>
+<rect x='119.2' y='219.2' width='169.6' height='151.4' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='204.0' y='292.9' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>J1</text>
+<text x='204.0' y='305.9' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>USB-C</text>
+<rect x='316.3' y='236.6' width='83.2' height='124.8' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='357.9' y='297.0' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>J3</text>
+<text x='357.9' y='310.0' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>I2C 0 (mag)</text>
+<rect x='400.8' y='236.4' width='83.2' height='124.8' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='442.4' y='296.8' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>J4</text>
+<text x='442.4' y='309.8' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>I2C 1 (ToF 0)</text>
+<rect x='316.3' y='362.6' width='83.2' height='124.8' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='357.9' y='423.0' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>J5</text>
+<text x='357.9' y='436.0' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>I2C 2 (ToF 1)</text>
+<rect x='400.5' y='362.6' width='83.2' height='124.8' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='442.1' y='423.0' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>J6</text>
+<text x='442.1' y='436.0' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>I2C 3 (ToF 2)</text>
+<rect x='221.1' y='372.7' width='29.8' height='15.0' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='188.5' y='372.7' width='29.8' height='15.0' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='273.9' y='445.9' width='29.8' height='15.0' rx='0.0' stroke='#777777' fill='#f1f1f1' stroke-width='0.6'/>
+<rect x='144.5' y='467.5' width='132.2' height='132.2' rx='0.0' stroke='#111111' fill='#e6e6e6' stroke-width='1'/>
+<text x='210.6' y='531.5' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>U1</text>
+<text x='210.6' y='544.5' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>MCU</text>
+<rect x='187.9' y='391.3' width='54.4' height='65.6' rx='0.0' stroke='#111111' fill='#e6e6e6' stroke-width='1'/>
+<text x='215.1' y='422.1' font-size='11' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>U2</text>
+<text x='215.1' y='435.1' font-size='9' text-anchor='middle' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>U2 ESD</text>
+<rect x='105.2' y='86.0' width='197.6' height='141.0' rx='0.0' stroke='#1c5cab' fill='none' stroke-width='1' stroke-dasharray='5 4'/>
+<text x='204.0' y='80.0' font-size='10' text-anchor='middle' fill='#1c5cab' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>USB-C plug overmold zone 12.35 mm wide (keep clear)</text>
+<line x1='204.0' y1='174.0' x2='204.0' y2='223.2' stroke='#1c5cab' stroke-width='1.4'/>
+<line x1='204.0' y1='223.2' x2='206.8' y2='216.8' stroke='#1c5cab' stroke-width='1.4'/>
+<line x1='204.0' y1='223.2' x2='201.3' y2='216.8' stroke='#1c5cab' stroke-width='1.4'/>
+<text x='212.0' y='194.8' font-size='9.5' text-anchor='start' fill='#1c5cab' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>plug enters from edge</text>
+<circle cx='336.7' cy='275.0' r='3.2' stroke='#111111' fill='#111111' stroke-width='1'/>
+<circle cx='325.3' cy='246.6' r='6.0' stroke='#1c5cab' fill='#ffffff' stroke-width='1.2'/>
+<circle cx='325.3' cy='246.6' r='1.8' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<circle cx='463.6' cy='322.8' r='3.2' stroke='#111111' fill='#111111' stroke-width='1'/>
+<circle cx='409.8' cy='246.4' r='6.0' stroke='#1c5cab' fill='#ffffff' stroke-width='1.2'/>
+<circle cx='409.8' cy='246.4' r='1.8' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<circle cx='336.7' cy='401.0' r='3.2' stroke='#111111' fill='#111111' stroke-width='1'/>
+<circle cx='325.3' cy='372.6' r='6.0' stroke='#1c5cab' fill='#ffffff' stroke-width='1.2'/>
+<circle cx='325.3' cy='372.6' r='1.8' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<circle cx='463.3' cy='449.0' r='3.2' stroke='#111111' fill='#111111' stroke-width='1'/>
+<circle cx='409.5' cy='372.6' r='6.0' stroke='#1c5cab' fill='#ffffff' stroke-width='1.2'/>
+<circle cx='409.5' cy='372.6' r='1.8' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<circle cx='463.6' cy='575.3' r='30.4' stroke='#111111' fill='#ffffff' stroke-width='1'/>
+<circle cx='463.6' cy='575.3' r='17.6' stroke='#111111' fill='#d0d0d0' stroke-width='1.4'/>
+<line x1='441.6' y1='575.3' x2='485.6' y2='575.3' stroke='#777777' stroke-width='0.6' stroke-dasharray='6 2 1 2'/>
+<line x1='463.6' y1='553.3' x2='463.6' y2='597.3' stroke='#777777' stroke-width='0.6' stroke-dasharray='6 2 1 2'/>
+<text x='463.6' y='536.9' font-size='10' text-anchor='middle' fill='#1c5cab' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>H1 · sense</text>
+<circle cx='357.9' cy='575.3' r='30.4' stroke='#111111' fill='#ffffff' stroke-width='1'/>
+<circle cx='357.9' cy='575.3' r='17.6' stroke='#111111' fill='#d0d0d0' stroke-width='1.4'/>
+<line x1='335.9' y1='575.3' x2='379.9' y2='575.3' stroke='#777777' stroke-width='0.6' stroke-dasharray='6 2 1 2'/>
+<line x1='357.9' y1='553.3' x2='357.9' y2='597.3' stroke='#777777' stroke-width='0.6' stroke-dasharray='6 2 1 2'/>
+<text x='357.9' y='536.9' font-size='10' text-anchor='middle' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>H2 · GND</text>
+<rect x='268.4' y='331.3' width='9.6' height='25.6' rx='4.8' stroke='#111111' fill='#d0d0d0' stroke-width='0.8'/>
+<rect x='268.4' y='241.5' width='9.6' height='33.6' rx='4.8' stroke='#111111' fill='#d0d0d0' stroke-width='0.8'/>
+<rect x='130.1' y='331.3' width='9.6' height='25.6' rx='4.8' stroke='#111111' fill='#d0d0d0' stroke-width='0.8'/>
+<rect x='130.1' y='241.5' width='9.6' height='33.6' rx='4.8' stroke='#111111' fill='#d0d0d0' stroke-width='0.8'/>
+<line x1='110.0' y1='626.0' x2='110.0' y2='686.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='508.3' y1='626.0' x2='508.3' y2='686.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='110.0' y1='682.0' x2='508.3' y2='682.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='682.0' x2='116.0' y2='679.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='682.0' x2='116.0' y2='685.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='508.3' y1='682.0' x2='502.3' y2='679.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='508.3' y1='682.0' x2='502.3' y2='685.0' stroke='#444444' stroke-width='0.8'/>
+<text x='309.1' y='678.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>24.89</text>
+<line x1='104.0' y1='230.0' x2='44.0' y2='230.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='104.0' y1='620.0' x2='44.0' y2='620.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='48.0' y1='230.0' x2='48.0' y2='620.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='48.0' y1='230.0' x2='45.0' y2='236.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='48.0' y1='230.0' x2='51.0' y2='236.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='48.0' y1='620.0' x2='45.0' y2='614.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='48.0' y1='620.0' x2='51.0' y2='614.0' stroke='#444444' stroke-width='0.8'/>
+<text x='43.0' y='425.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif' transform='rotate(-90 43.0 425.0)'>24.38</text>
+<line x1='110.0' y1='575.3' x2='110.0' y2='650.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='357.9' y1='575.3' x2='357.9' y2='650.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='110.0' y1='646.0' x2='357.9' y2='646.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='646.0' x2='116.0' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='646.0' x2='116.0' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='357.9' y1='646.0' x2='351.9' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='357.9' y1='646.0' x2='351.9' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<text x='234.0' y='642.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>15.49</text>
+<line x1='357.9' y1='646.0' x2='463.6' y2='646.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='357.9' y1='646.0' x2='363.9' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='357.9' y1='646.0' x2='363.9' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='463.6' y1='646.0' x2='457.6' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='463.6' y1='646.0' x2='457.6' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<text x='410.7' y='642.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>6.60</text>
+<line x1='463.6' y1='646.0' x2='508.3' y2='646.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='463.6' y1='646.0' x2='469.6' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='463.6' y1='646.0' x2='469.6' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='508.3' y1='646.0' x2='502.3' y2='643.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='508.3' y1='646.0' x2='502.3' y2='649.0' stroke='#444444' stroke-width='0.8'/>
+<text x='485.9' y='642.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>2.79</text>
+<line x1='463.6' y1='575.3' x2='76.0' y2='575.3' stroke='#777777' stroke-width='0.6'/>
+<line x1='463.6' y1='620.0' x2='76.0' y2='620.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='80.0' y1='575.3' x2='80.0' y2='620.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='80.0' y1='575.3' x2='77.0' y2='581.3' stroke='#444444' stroke-width='0.8'/>
+<line x1='80.0' y1='575.3' x2='83.0' y2='581.3' stroke='#444444' stroke-width='0.8'/>
+<line x1='80.0' y1='620.0' x2='77.0' y2='614.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='80.0' y1='620.0' x2='83.0' y2='614.0' stroke='#444444' stroke-width='0.8'/>
+<text x='75.0' y='597.7' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif' transform='rotate(-90 75.0 597.7)'>2.79</text>
+<line x1='110.0' y1='228.0' x2='110.0' y2='52.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='204.0' y1='228.0' x2='204.0' y2='52.0' stroke='#777777' stroke-width='0.6'/>
+<line x1='110.0' y1='56.0' x2='204.0' y2='56.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='56.0' x2='116.0' y2='53.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='110.0' y1='56.0' x2='116.0' y2='59.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='204.0' y1='56.0' x2='198.0' y2='53.0' stroke='#444444' stroke-width='0.8'/>
+<line x1='204.0' y1='56.0' x2='198.0' y2='59.0' stroke='#444444' stroke-width='0.8'/>
+<text x='157.0' y='52.0' font-size='10.5' text-anchor='middle' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>5.88 to USB centre</text>
+<text x='48.0' y='716.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>Corner radius R2.0 (4×).  Board 1.6 mm thick.  Holes Ø2.2 for M2.</text>
+<text x='544.3' y='230.0' font-size='13' text-anchor='start' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>Top side</text>
+<rect x='544.3' y='247.0' width='18.0' height='12.0' rx='0.0' stroke='#111111' fill='#cde2fb' stroke-width='1'/>
+<text x='572.3' y='256.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>connector (courtyard)</text>
+<rect x='544.3' y='269.0' width='18.0' height='12.0' rx='0.0' stroke='#111111' fill='#e6e6e6' stroke-width='1'/>
+<text x='572.3' y='278.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>labelled part (courtyard)</text>
+<circle cx='553.3' cy='297.0' r='6.0' stroke='#1c5cab' fill='#ffffff' stroke-width='1.2'/>
+<circle cx='553.3' cy='297.0' r='1.8' stroke='#1c5cab' fill='#1c5cab' stroke-width='1'/>
+<text x='572.3' y='300.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>plug enters toward the viewer</text>
+<circle cx='553.3' cy='319.0' r='3.2' stroke='#111111' fill='#111111' stroke-width='1'/>
+<text x='572.3' y='322.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>pin 1</text>
+<rect x='544.3' y='335.0' width='18.0' height='12.0' rx='0.0' stroke='#1c5cab' fill='none' stroke-width='1' stroke-dasharray='5 4'/>
+<text x='572.3' y='344.0' font-size='10.5' text-anchor='start' fill='#111111' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>keep-out / access zone</text>
+<text x='544.3' y='380.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>J3–J6 are VERTICAL JST SH: cables plug in from</text>
+<text x='544.3' y='396.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>above, so the lid needs room for plug + bend.</text>
+<text x='544.3' y='412.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>H1 is the capacitance sense electrode, not GND:</text>
+<text x='544.3' y='428.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>mounting through it changes the reading.</text>
+<text x='544.3' y='444.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>H2 is GND.</text>
+<text x='544.3' y='460.0' font-size='10.5' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>D1 (STAT LED) faces up: light-pipe position.</text>
+<rect x='538.0' y='718.0' width='290.0' height='44.0' rx='0.0' stroke='#111111' fill='#ffffff' stroke-width='1'/>
+<line x1='538.0' y1='740.0' x2='828.0' y2='740.0' stroke='#777777' stroke-width='0.6'/>
+<text x='546.0' y='734.0' font-size='12' text-anchor='start' fill='#111111' font-weight='bold' font-family='Helvetica, Arial, sans-serif'>uCap v1 — top view</text>
+<text x='546.0' y='756.0' font-size='10' text-anchor='start' fill='#444444' font-weight='normal' font-family='Helvetica, Arial, sans-serif'>mm · 1 mm = 16 px · from ucap/ucap.kicad_pcb</text>
+</svg>
