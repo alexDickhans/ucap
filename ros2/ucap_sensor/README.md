@@ -24,7 +24,7 @@ ros2 launch ucap_sensor ucap.launch.py port:=/dev/ttyACM0 baud:=115200
 ros2 run ucap_sensor ucap_sensor_node --ros-args -p port:=/dev/ttyACM0 -p baud:=115200
 ```
 
-Parameters: `port`, `baud` (default 115200), `frame_id`, `publish_raw`, `tof_*`, `reconnect_period_s`, `read_period_s`. See `config/ucap_sensor.yaml`.
+Parameters: `port`, `baud` (default 115200), `frame_id`, `publish_raw`, `tof_*`, `reconnect_period_s`, `read_period_s`, `allow_simulated` (default false). See `config/ucap_sensor.yaml`.
 
 ## USB CDC serial format (from firmware)
 
@@ -54,7 +54,37 @@ Example:
 C_fF=1234.5 t_us=0.86 sense_V=1.650 vth_V=1.648 mag_uT=12.3,-4.5,50.1 tof0=320mm tof1=- tof2=wait
 ```
 
-STAT LED is toggled on each print in firmware but is **not** encoded on the wire.
+The STAT LED is not encoded on the wire.
+
+## Simulated (FAKE) sensor data
+
+The `env:ucap_sim` firmware build fakes the magnetometer and ToF sensors
+(capacitance is still measured), for testing this node without the parts.
+Every line from that build starts with a `SIM=` token naming the fake
+sources:
+
+```
+SIM=mag,tof C_fF=110298.9 t_us=76.453 sense_V=0.524 vth_V=1.632 mag_uT=14.3,14.0,-40.0 tof0=320mm tof1=620mm tof2=920mm
+```
+
+The node never publishes fake values on the real topics:
+
+| `allow_simulated` | Fake sources (`mag`, `tof`) | Real sources (`cap`) |
+| --- | --- | --- |
+| `false` (default) | **dropped**, ERROR logged every 10 s | normal topics |
+| `true` | only `simulated/magnetic_field`, `simulated/tofN/range`, `simulated/tofN/present`, frame ids ending `_SIMULATED`; WARN every 10 s | normal topics |
+
+`simulated_sources` (`std_msgs/String`, latched) always says which sources
+the board is faking (`""` when none), and `raw` keeps the `SIM=` prefix.
+A node from before this change does not recognize `SIM=` lines at all, so
+it publishes nothing from them. The routing lives in
+`ucap_sensor/sim_policy.py` and is covered by `test/test_sim_policy.py`.
+
+```bash
+ros2 launch ucap_sensor ucap.launch.py allow_simulated:=true
+ros2 topic echo /ucap/simulated_sources
+ros2 topic echo /ucap/simulated/magnetic_field
+```
 
 ## Topics (node namespaced under `ucap/` when launched)
 
@@ -70,10 +100,12 @@ STAT LED is toggled on each print in firmware but is **not** encoded on the wire
 | `tof0/range` .. `tof2/range` | `sensor_msgs/Range` | Meters (`mm × 1e-3`); skipped if `-` or `wait` |
 | `tof0/present` .. `tof2/present` | `std_msgs/Bool` | Device present on that bus |
 | `raw` | `std_msgs/String` | Full CDC line (disable with `publish_raw:=false`) |
+| `simulated_sources` | `std_msgs/String` (latched) | Sources the firmware is faking, `""` for real firmware |
+| `simulated/...` | as above | FAKE data, only with `allow_simulated:=true` |
 
-## Tests (parser only)
+## Tests (no ROS install needed)
 
 ```bash
 cd ros2/ucap_sensor
-PYTHONPATH=. python3 -m pytest test/test_serial_parser.py -q
+python3 -m pytest -q        # parser + simulated-data routing
 ```

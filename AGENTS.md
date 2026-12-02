@@ -10,6 +10,8 @@ in `README.md`, the firmware in `firmware/README.md`, and the ROS 2 host in
 - `firmware/` — PlatformIO + STM32duino firmware for the STM32G474CEU6.
   - `env:ucap` — full sensor firmware (COMP1 capacitance, LIS3MDL, VL53L5CX).
   - `env:cap_test` — comparator-only bring-up; needs no I2C sensors.
+  - `env:ucap_sim` — FAKE magnetometer/ToF (real capacitance) for testing
+    the ROS path without sensors. See "Simulated data" below.
   - `tools/flash.sh` — USB DFU flasher. `tools/cap_plot.py` — live graph.
 - `ros2/ucap_sensor/` — ament_python node reading the USB CDC telemetry.
 
@@ -110,8 +112,23 @@ GND → GND; power the board from its own USB). Use OpenOCD with
 - `python3 tools/cap_plot.py` serves a live graph at http://localhost:8765
   and reconnects by itself after a reflash.
 
+## Simulated data (keep it from being mistaken for real)
+
+- `env:ucap_sim` is the only build that fakes sensors. Every line it
+  emits starts with `SIM=<sources>`, and its boot banner says
+  `SIMULATED-SENSOR FIRMWARE`.
+- The ROS node drops simulated sources unless `allow_simulated:=true`. Even
+  then it publishes them only under `simulated/` topics with `_SIMULATED`
+  frame ids. Real topics never carry fake values. `simulated_sources`
+  (latched) reports what is being faked.
+- Do not add a way to emit fake values without the `SIM=` token, or to route
+  simulated sources to the real topics. `test/test_sim_policy.py` guards this.
+- Before recording or reporting sensor data, check that the board runs `ucap`,
+  not `ucap_sim`: no `SIM=` in `raw`, and `simulated_sources` is empty.
+
 ## STAT LED meanings
 
 Off in normal running. Solid during `setup()`; one short blink per I2C sensor
 found at boot; two quick blinks when a host opens the USB port (DTR); one long
-blink when it closes; solid while in DFU after `B`.
+blink when it closes; solid while in DFU after `B`; three slow blinks at
+boot means the `ucap_sim` (fake sensor) firmware is running.

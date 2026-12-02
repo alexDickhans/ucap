@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import FrozenSet, List, Optional
 
 
 # Boot / status lines (ignored by parse_telemetry_line):
@@ -17,8 +17,12 @@ from typing import List, Optional
 #   "VL53L5CX present: <N>"
 #
 # Telemetry line template (spaces between fields, trailing newline stripped):
-#   C_fF=<float|timeout> [t_us=<float>] sense_V=<float> vth_V=<float>
-#     [mag_uT=<x>,<y>,<z>] tof0=<-|wait|<int>mm> tof1=... tof2=...
+#   [SIM=<src>[,<src>...]] C_fF=<float|timeout> [t_us=<float>] sense_V=<float>
+#     vth_V=<float> [mag_uT=<x>,<y>,<z>] tof0=<-|wait|<int>mm> tof1=... tof2=...
+#
+# A leading SIM= token comes only from the env:ucap_sim firmware build and
+# names the sources whose values are FAKE (e.g. SIM=mag,tof). See
+# sim_policy.py for how the node keeps those values off the real topics.
 
 
 @dataclass
@@ -43,8 +47,15 @@ class TelemetrySample:
     mag_valid: bool = False
     mag_uT: Optional[tuple] = None  # (x, y, z)
     tof: List[TofReading] = field(default_factory=lambda: [TofReading() for _ in range(3)])
+    # Sources the firmware marked as FAKE with a leading SIM= token.
+    simulated: FrozenSet[str] = frozenset()
+
+    @property
+    def is_simulated(self) -> bool:
+        return bool(self.simulated)
 
 
+_RE_SIM = re.compile(r'^SIM=([A-Za-z0-9_,]*)\s+')
 _RE_C_FF = re.compile(r'^C_fF=(timeout|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)')
 _RE_T_US = re.compile(r'\bt_us=([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)')
 _RE_SENSE = re.compile(r'\bsense_V=([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)')
@@ -58,22 +69,33 @@ _RE_MAG = re.compile(
 _RE_TOF = re.compile(r'\btof([0-2])=(wait|(-?\d+)mm|-)')
 
 
+def _split_sim(line: str) -> tuple:
+    """Return (simulated_sources, rest) for an optional leading SIM= token."""
+    m = _RE_SIM.match(line)
+    if not m:
+        return frozenset(), line
+    sources = frozenset(s for s in m.group(1).split(',') if s)
+    # A SIM token with an empty list is malformed; treat everything as fake.
+    return (sources or frozenset({'*'})), line[m.end():]
+
+
 def is_telemetry_line(line: str) -> bool:
-    """True if the line starts with the capacitance field prefix."""
-    return line.startswith('C_fF=')
+    """True for a telemetry line (optionally prefixed with SIM=...)."""
+    return _split_sim(line)[1].startswith('C_fF=')
 
 
 def parse_telemetry_line(line: str) -> Optional[TelemetrySample]:
     """Parse one firmware telemetry line. Returns None for non-telemetry text."""
-    text = line.strip()
-    if not is_telemetry_line(text):
+    raw = line.strip()
+    simulated, text = _split_sim(raw)
+    if not text.startswith('C_fF='):
         return None
 
     m_c = _RE_C_FF.match(text)
     if not m_c:
         return None
 
-    sample = TelemetrySample(raw=text)
+    sample = TelemetrySample(raw=raw, simulated=simulated)
     c_token = m_c.group(1)
     if c_token != 'timeout':
         sample.capacitance_valid = True

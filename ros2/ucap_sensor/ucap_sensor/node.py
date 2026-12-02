@@ -6,10 +6,12 @@ import math
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import MagneticField, Range
 from std_msgs.msg import Bool, Float64, String
 
 from ucap_sensor.serial_parser import parse_telemetry_line
+from ucap_sensor.sim_policy import Route, frame, routes, topic
 
 try:
     import serial
@@ -34,6 +36,9 @@ class UcapSensorNode(Node):
         self.declare_parameter('tof_max_range_m', 4.0)
         self.declare_parameter('reconnect_period_s', 1.0)
         self.declare_parameter('read_period_s', 0.02)
+        # FAKE data from the env:ucap_sim firmware is dropped unless this is
+        # true; even then it goes only to simulated/ topics. See sim_policy.
+        self.declare_parameter('allow_simulated', False)
 
         self._port = self.get_parameter('port').get_parameter_value().string_value
         self._baud = int(self.get_parameter('baud').get_parameter_value().integer_value)
@@ -42,20 +47,16 @@ class UcapSensorNode(Node):
         self._tof_fov = float(self.get_parameter('tof_fov_rad').value)
         self._tof_min = float(self.get_parameter('tof_min_range_m').value)
         self._tof_max = float(self.get_parameter('tof_max_range_m').value)
+        self._allow_simulated = bool(self.get_parameter('allow_simulated').value)
 
-        self._pub_cap = self.create_publisher(Float64, 'capacitance', 10)
-        self._pub_cap_ff = self.create_publisher(Float64, 'capacitance_fF', 10)
-        self._pub_cap_valid = self.create_publisher(Bool, 'capacitance_valid', 10)
-        self._pub_t_us = self.create_publisher(Float64, 'charge_time_us', 10)
-        self._pub_sense = self.create_publisher(Float64, 'adc/sense_voltage', 10)
-        self._pub_vth = self.create_publisher(Float64, 'adc/vth_voltage', 10)
-        self._pub_mag = self.create_publisher(MagneticField, 'magnetic_field', 10)
-        self._pub_tof = [
-            self.create_publisher(Range, f'tof{i}/range', 10) for i in range(3)
-        ]
-        self._pub_tof_present = [
-            self.create_publisher(Bool, f'tof{i}/present', 10) for i in range(3)
-        ]
+        # Publishers are created on first use so simulated/ topics only exist
+        # when simulated data is actually being published.
+        self._pubs = {}
+        # Latched: which sources the firmware is faking ('' = none).
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self._pub_sim_sources = self.create_publisher(String, 'simulated_sources', latched)
+        self._sim_sources = None
+        self._publish_sim_sources(frozenset())
         self._pub_raw = (
             self.create_publisher(String, 'raw', 10) if self._publish_raw else None
         )
@@ -126,6 +127,25 @@ class UcapSensorNode(Node):
             self._buf = self._buf[nl + 1:]
             self._handle_line(line)
 
+    def _pub(self, msg_type, name: str):
+        pub = self._pubs.get(name)
+        if pub is None:
+            pub = self.create_publisher(msg_type, name, 10)
+            self._pubs[name] = pub
+        return pub
+
+    def _send(self, msg_type, base: str, route: Route, msg) -> None:
+        if route is not Route.DROP:
+            self._pub(msg_type, topic(base, route)).publish(msg)
+
+    def _publish_sim_sources(self, sources) -> None:
+        if sources == self._sim_sources:
+            return
+        self._sim_sources = sources
+        msg = String()
+        msg.data = ','.join(sorted(sources))
+        self._pub_sim_sources.publish(msg)
+
     def _handle_line(self, line: str) -> None:
         if not line:
             return
@@ -140,58 +160,79 @@ class UcapSensorNode(Node):
             self.get_logger().debug(f'boot/status: {line}')
             return
 
+        self._publish_sim_sources(sample.simulated)
+        route = routes(sample.simulated, self._allow_simulated)
+        if sample.is_simulated:
+            fake = ','.join(sorted(sample.simulated))
+            if self._allow_simulated:
+                self.get_logger().warn(
+                    f'Board is running SIMULATED-sensor firmware: {fake} data is FAKE. '
+                    'Publishing it only under simulated/ topics (allow_simulated=true).',
+                    throttle_duration_sec=10.0)
+            else:
+                self.get_logger().error(
+                    f'Board is running SIMULATED-sensor firmware: {fake} data is FAKE '
+                    'and is NOT published. Flash the real firmware (env:ucap), or set '
+                    'allow_simulated:=true to publish it under simulated/ topics.',
+                    throttle_duration_sec=10.0)
+
         stamp = self.get_clock().now().to_msg()
 
+        rc = route['cap']
         valid = Bool()
         valid.data = sample.capacitance_valid
-        self._pub_cap_valid.publish(valid)
+        self._send(Bool, 'capacitance_valid', rc, valid)
 
         if sample.capacitance_valid and sample.capacitance_fF is not None:
             ff = Float64()
             ff.data = sample.capacitance_fF
-            self._pub_cap_ff.publish(ff)
+            self._send(Float64, 'capacitance_fF', rc, ff)
             farads = Float64()
             farads.data = sample.capacitance_fF * 1e-15
-            self._pub_cap.publish(farads)
+            self._send(Float64, 'capacitance', rc, farads)
 
         if sample.charge_time_us is not None:
             t_us = Float64()
             t_us.data = sample.charge_time_us
-            self._pub_t_us.publish(t_us)
+            self._send(Float64, 'charge_time_us', rc, t_us)
 
         if sample.sense_v is not None:
             sense = Float64()
             sense.data = sample.sense_v
-            self._pub_sense.publish(sense)
+            self._send(Float64, 'adc/sense_voltage', rc, sense)
 
         if sample.vth_v is not None:
             vth = Float64()
             vth.data = sample.vth_v
-            self._pub_vth.publish(vth)
+            self._send(Float64, 'adc/vth_voltage', rc, vth)
 
-        if sample.mag_valid and sample.mag_uT is not None:
+        rm = route['mag']
+        if rm is not Route.DROP and sample.mag_valid and sample.mag_uT is not None:
             mag = MagneticField()
             mag.header.stamp = stamp
-            mag.header.frame_id = self._frame_id
+            mag.header.frame_id = frame(self._frame_id, rm)
             # Firmware prints microtesla; sensor_msgs uses tesla.
             mag.magnetic_field.x = sample.mag_uT[0] * 1e-6
             mag.magnetic_field.y = sample.mag_uT[1] * 1e-6
             mag.magnetic_field.z = sample.mag_uT[2] * 1e-6
             # -1 in [0] means covariance unknown (sensor_msgs convention).
             mag.magnetic_field_covariance = [-1.0] + [0.0] * 8
-            self._pub_mag.publish(mag)
+            self._send(MagneticField, 'magnetic_field', rm, mag)
 
+        rt = route['tof']
+        if rt is Route.DROP:
+            return
         for i, reading in enumerate(sample.tof):
             present = Bool()
             present.data = reading.present
-            self._pub_tof_present[i].publish(present)
+            self._send(Bool, f'tof{i}/present', rt, present)
 
             if not reading.present or reading.waiting or reading.distance_mm is None:
                 continue
 
             rng = Range()
             rng.header.stamp = stamp
-            rng.header.frame_id = f'{self._frame_id}_tof{i}'
+            rng.header.frame_id = frame(f'{self._frame_id}_tof{i}', rt)
             rng.radiation_type = Range.INFRARED
             rng.field_of_view = self._tof_fov
             rng.min_range = self._tof_min
@@ -200,7 +241,7 @@ class UcapSensorNode(Node):
             rng.range = float(reading.distance_mm) * 1e-3
             if math.isnan(rng.range):
                 continue
-            self._pub_tof[i].publish(rng)
+            self._send(Range, f'tof{i}/range', rt, rng)
 
 
 def main(args=None) -> None:

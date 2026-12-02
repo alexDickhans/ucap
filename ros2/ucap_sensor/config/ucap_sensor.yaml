@@ -9,3 +9,6 @@ ucap_sensor:
     tof_max_range_m: 4.0
     reconnect_period_s: 1.0
     read_period_s: 0.02
+    # Keep false for real use. True only publishes FAKE data from the
+    # env:ucap_sim firmware, and only under simulated/ topics.
+    allow_simulated: false
