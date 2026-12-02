@@ -85,6 +85,25 @@ Schematic sheet **RC Delay Sensing**:
 Measurement: discharge → arm TIM2 CH1 capture (COMP1_OUT via TISEL) → reset TIM2 → drive PA0 high → hardware latches TIM2 on threshold; the COMP1 EXTI interrupt stops charging. TIM2 runs unprescaled at the timer clock (150 MHz with the generic clock setup, ~6.7 ns/tick; the rate is read from the clock tree at init); its 32-bit range covers the full timeout, so resolution is never reduced.  
 With Vth = 0.5·Vdd: `C = t / (R · ln(2))`, R = 1 MΩ.
 
+The node crosses v_th slowly (~14.5 mV/µs at ~113 pF), and the comparator
+produces sub-13 ns glitches there. A second edge before the interrupt runs
+overwrites the capture (overcapture), and the sample is rejected. A sweep
+on hardware:
+
+| COMP1 hysteresis | TIM2 IC1 filter | Valid samples |
+| --- | --- | --- |
+| 0 mV | off | 24% |
+| 10 mV | off | 85% |
+| 20–70 mV | off | 98–99.6% |
+| 10–30 mV | 1–5 | 100% |
+
+Defaults are 20 mV hysteresis and filter 3 (8 samples at the timer clock,
+53 ns, a fixed 8-tick delay that is subtracted). That gave 2560/2560 valid
+samples. Neither setting changes the noise: about 0.85 pF sd per sample, or
+about 30 fF for a 32-sample batch mean. In `cap_test`, `h<0-7>` and
+`f<0-15>` (newline-terminated) change them live, and each line reports
+rejects as `ovr`, `nocap` and `to`.
+
 ## I2C buses (Qwiic J3–J6)
 
 | Firmware bus | Silk | Conn | SDA | SCL | STM32 I2C | Default device |

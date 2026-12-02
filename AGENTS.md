@@ -98,7 +98,13 @@ GND → GND; power the board from its own USB). Use OpenOCD with
   definition; that name is cosmetic.
 - `cap_test` prints a header (`SystemCoreClock_Hz=150000000`,
   `TIM2_Hz=150000000`) and then a line every ~250 ms:
-  `n=<valid>/32 ticks=… C_pF=… sd_fF=… sense_V=… vth_V=… comp=…`.
+  `n=<valid>/32 ticks=… C_pF=… sd_fF=… sense_V=… vth_V=… comp=… ovr=… nocap=… to=… hyst=… filt=…`.
+  `ovr`/`nocap`/`to` count rejected samples by reason (comparator chatter,
+  no timer capture, timeout). Expect `n=32/32` and zeros with the defaults
+  (20 mV hysteresis, `filt=3`).
+- `cap_test` accepts newline-terminated commands on the serial port:
+  `h0`–`h7` sets COMP1 hysteresis (×10 mV), `f0`–`f15` sets the TIM2 IC1
+  glitch filter. Use these to tune on hardware without reflashing.
 - Read the port with one program at a time. `cat` plus `cap_plot.py` (or the
   ROS node) each get part of the stream and lines come out garbled.
 - `python3 tools/cap_plot.py` serves a live graph at http://localhost:8765

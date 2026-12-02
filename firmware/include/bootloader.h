@@ -10,4 +10,6 @@
  * LED stays solid while the board sits in DFU.
  */
 void bootloader_poll_serial();
+/* For firmware with its own serial parser: jumps if c == 'B'. */
+void bootloader_check_byte(int c);
 void bootloader_jump();

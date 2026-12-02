@@ -7,14 +7,18 @@ namespace {
 constexpr uint32_t kSystemMemory = 0x1FFF0000u;
 } // namespace
 
+void bootloader_check_byte(int c) {
+  if (c == 'B') {
+    Serial.println(F("entering DFU bootloader"));
+    Serial.flush();
+    delay(20);
+    bootloader_jump();
+  }
+}
+
 void bootloader_poll_serial() {
   while (Serial.available() > 0) {
-    if (Serial.read() == 'B') {
-      Serial.println(F("entering DFU bootloader"));
-      Serial.flush();
-      delay(20);
-      bootloader_jump();
-    }
+    bootloader_check_byte(Serial.read());
   }
 }
 

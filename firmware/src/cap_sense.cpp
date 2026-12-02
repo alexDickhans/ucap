@@ -23,6 +23,18 @@ namespace {
 volatile uint32_t g_capture_ticks = 0;
 volatile bool g_capture_done = false;
 volatile bool g_capture_valid = false;
+volatile CapReject g_capture_reject = CapReject::None;
+
+/*
+ * Defaults from a hardware sweep (board 2079328E3147, ~113 pF): with 10 mV
+ * hysteresis and no filter, ~15-50% of samples were lost to overcapture
+ * (sub-13 ns comparator glitches at the slow ~14.5 mV/us crossing). 20 mV
+ * hysteresis alone gave ~99% valid; any IC1 filter gave 100%. 20 mV + an
+ * 8-sample fCK_INT filter (53 ns, fixed 8-tick delay, subtracted) leaves
+ * margin while shifting the threshold by only a few mV.
+ */
+uint8_t g_hyst = 2;   /* 20 mV */
+uint8_t g_ic1f = 3;   /* fCK_INT, N = 8 */
 volatile bool g_capture_armed = false;
 
 /*
@@ -66,8 +78,16 @@ extern "C" void COMP1_2_3_IRQHandler(void) {
       TIM2->CCER &= ~TIM_CCER_CC1E; /* no further captures this cycle */
       const uint32_t sr = TIM2->SR;
       /* CCR1 holds the hardware-latched trip time. Overcapture means the
-       * comparator chattered and the first edge was overwritten. */
-      g_capture_valid = (sr & TIM_SR_CC1IF) && !(sr & TIM_SR_CC1OF);
+       * comparator chattered past the IC1 filter and the first edge was
+       * overwritten; rare with the default hysteresis + filter. */
+      if (!(sr & TIM_SR_CC1IF)) {
+        g_capture_reject = CapReject::NoCapture;
+      } else if (sr & TIM_SR_CC1OF) {
+        g_capture_reject = CapReject::Overcapture;
+      } else {
+        g_capture_reject = CapReject::None;
+      }
+      g_capture_valid = g_capture_reject == CapReject::None;
       g_capture_ticks = TIM2->CCR1;
       g_capture_done = true;
       g_capture_armed = false;
@@ -94,10 +114,11 @@ void cap_sense_init() {
   TIM2->PSC = 0;
   TIM2->ARR = 0xFFFFFFFFu;
   /* CH1 input capture from COMP1_OUT: TISEL.TI1SEL = 0001 (RM0440),
-   * CC1S = 01 (IC1 on TI1), no filter/prescaler, rising edge. */
+   * CC1S = 01 (IC1 on TI1), IC1F = g_ic1f (glitch filter), no prescaler,
+   * rising edge. */
   TIM2->TISEL = (TIM2->TISEL & ~TIM_TISEL_TI1SEL) | (1u << TIM_TISEL_TI1SEL_Pos);
   TIM2->CCMR1 = (TIM2->CCMR1 & ~(TIM_CCMR1_CC1S | TIM_CCMR1_IC1F | TIM_CCMR1_IC1PSC)) |
-                TIM_CCMR1_CC1S_0;
+                TIM_CCMR1_CC1S_0 | (static_cast<uint32_t>(g_ic1f) << TIM_CCMR1_IC1F_Pos);
   TIM2->CCER &= ~(TIM_CCER_CC1E | TIM_CCER_CC1P | TIM_CCER_CC1NP);
   TIM2->EGR = TIM_EGR_UG;
   TIM2->CNT = 0;
@@ -108,12 +129,11 @@ void cap_sense_init() {
    *  EN
    *  INMSEL = 0110 (PA4) — RM0440
    *  INPSEL = 0 (PA1)
-   *  HYST = 01 (low)
+   *  HYST = g_hyst (×10 mV)
    *  POLARITY = 0 (not inverted: out high when INP > INM)
    */
-  /* CSR: EN | INMSEL=0110 (PA4) | HYST=01 (low). INPSEL=0 → PA1. */
   COMP1->CSR = 0;
-  COMP1->CSR = (1u << 0) | (6u << 4) | (1u << 16);
+  COMP1->CSR = (1u << 0) | (6u << 4) | (static_cast<uint32_t>(g_hyst) << COMP_CSR_HYST_Pos);
 
   /* EXTI line 21 ← COMP1, rising edge interrupt. */
   EXTI->IMR1 |= (1u << 21);
@@ -124,9 +144,35 @@ void cap_sense_init() {
   NVIC_EnableIRQ(COMP1_2_3_IRQn);
 }
 
+namespace {
+/* Fixed delay (in timer ticks) a filter setting adds to the capture. Only
+ * the fCK_INT settings (1–3: N = 2, 4, 8) are exact; others are sampled at
+ * fDTS/k and add up to one sampling period of jitter. */
+uint32_t filter_delay_ticks(uint8_t f) {
+  static const uint16_t kTicks[16] = {0, 2, 4, 8, 12, 16, 24, 32, 48, 64, 80, 96, 128, 160, 192, 256};
+  return kTicks[f & 15u];
+}
+} // namespace
+
+void cap_sense_set_hysteresis(uint8_t level) {
+  g_hyst = level & 7u;
+  COMP1->CSR = (COMP1->CSR & ~COMP_CSR_HYST) | (static_cast<uint32_t>(g_hyst) << COMP_CSR_HYST_Pos);
+}
+
+uint8_t cap_sense_hysteresis() { return g_hyst; }
+
+void cap_sense_set_filter(uint8_t ic1f) {
+  g_ic1f = ic1f & 15u;
+  TIM2->CCER &= ~TIM_CCER_CC1E; /* IC1F may only change with CC1 off */
+  TIM2->CCMR1 = (TIM2->CCMR1 & ~TIM_CCMR1_IC1F) | (static_cast<uint32_t>(g_ic1f) << TIM_CCMR1_IC1F_Pos);
+}
+
+uint8_t cap_sense_filter() { return g_ic1f; }
+
 CapSample cap_sense_measure(uint32_t timeout_us) {
   CapSample out{};
   out.valid = false;
+  out.reject = CapReject::Timeout;
 
   /* Discharge through R5 for long enough to cover the last load seen. */
   GPIOA->BSRR = (1u << 16);
@@ -139,6 +185,7 @@ CapSample cap_sense_measure(uint32_t timeout_us) {
 
   g_capture_done = false;
   g_capture_valid = false;
+  g_capture_reject = CapReject::None;
   g_capture_ticks = 0;
   TIM2->CCER &= ~TIM_CCER_CC1E;
   TIM2->SR = ~(TIM_SR_CC1IF | TIM_SR_CC1OF); /* rc_w0 */
@@ -162,9 +209,14 @@ CapSample cap_sense_measure(uint32_t timeout_us) {
   }
 
   if (!g_capture_valid) {
+    out.reject = g_capture_reject;
     return out;
   }
-  out.ticks = g_capture_ticks;
+  out.reject = CapReject::None;
+  {
+    const uint32_t d = filter_delay_ticks(g_ic1f);
+    out.ticks = g_capture_ticks > d ? g_capture_ticks - d : 0;
+  }
   out.time_s = static_cast<float>(out.ticks) / g_tim_hz;
   out.capacitance_f = out.time_s / (CAP_R_OHMS * 0.693147f);
   out.valid = true;
