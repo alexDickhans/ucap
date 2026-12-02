@@ -55,6 +55,14 @@ MAG_CHANGE_UT = 10.0                    # any-axis swing that counts as "change 
 
 
 def board_id(path: str) -> str:
+    # Linux: read the USB serial number from sysfs (works for /dev/ttyACM*
+    # and udev symlinks such as /dev/ucap).
+    tty = os.path.basename(os.path.realpath(path))
+    serial = pathlib.Path('/sys/class/tty') / tty / 'device' / '..' / 'serial'
+    try:
+        return serial.resolve().read_text().strip()
+    except OSError:
+        pass
     name = os.path.basename(path)
     if name.startswith('cu.usbmodem'):
         sid = name[len('cu.usbmodem'):]
