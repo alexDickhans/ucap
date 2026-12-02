@@ -18,7 +18,6 @@ setup(
     maintainer_email='alexdickhans@users.noreply.github.com',
     description='ROS 2 host for uCap v1 USB CDC sensor telemetry',
     license='MIT',
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'ucap_sensor_node = ucap_sensor.node:main',

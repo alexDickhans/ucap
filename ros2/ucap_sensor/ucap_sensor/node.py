@@ -102,7 +102,7 @@ class UcapSensorNode(Node):
             self.get_logger().info(f'Opened {self._port} @ {self._baud}')
         except (SerialException, OSError) as exc:
             self._ser = None
-            self.get_logger().warn(f'Waiting for {self._port}: {exc}', throttle_duration_sec=5.0)
+            self.get_logger().warning(f'Waiting for {self._port}: {exc}', throttle_duration_sec=5.0)
 
     def _poll_serial(self) -> None:
         if self._ser is None or not self._ser.is_open:
@@ -115,7 +115,7 @@ class UcapSensorNode(Node):
         except (SerialException, OSError) as exc:
             # in_waiting's TIOCINQ ioctl raises a plain OSError on unplug,
             # which SerialException (an OSError subclass) does not cover.
-            self.get_logger().warn(f'Serial read failed: {exc}')
+            self.get_logger().warning(f'Serial read failed: {exc}')
             self._close_serial()
             return
 
@@ -165,7 +165,7 @@ class UcapSensorNode(Node):
         if sample.is_simulated:
             fake = ','.join(sorted(sample.simulated))
             if self._allow_simulated:
-                self.get_logger().warn(
+                self.get_logger().warning(
                     f'Board is running SIMULATED-sensor firmware: {fake} data is FAKE. '
                     'Publishing it only under simulated/ topics (allow_simulated=true).',
                     throttle_duration_sec=10.0)
