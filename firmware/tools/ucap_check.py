@@ -202,6 +202,8 @@ class Board:
                     'cap_valid': t.capacitance_valid, 'mag': t.mag_uT,
                     'sense_v': t.sense_v, 'vth_v': t.vth_v,
                     'usb_drop': _field(line, 'usb_drop'), 'usb_rst': _field(line, 'usb_rst'),
+                    'cap_n': _field(line, 'cap_n'), 'cap_sd_ff': _field(line, 'cap_sd_fF'),
+                    'loop_max_us': _field(line, 'loop_max_us'),
                 }
                 return
             if line.strip():
@@ -510,7 +512,7 @@ function render(boards){
     const cn=r.querySelector('.conn');cn.textContent=!b.connected?(b.error||'disconnected'):(b.stale?'no data':`${fmt(b.tele_rate,1)} lines/s`);cn.className='chip conn '+(b.connected&&!b.stale?'ok':'bad');
     const sb=r.querySelector('.simbar');sb.hidden=!sim;sb.textContent=`Firmware is SIMULATING ${b.simulated.join(', ')}: those values are FAKE (env:ucap_sim). Flash env:ucap for real sensors.`;
     const t=b.tele||{};
-    r.querySelector('.facts').innerHTML=`<span>v_th <b>${fmt(t.vth_v,3)} V</b></span><span>sense <b>${fmt(t.sense_v,3)} V</b></span><span>USB drops <b>${t.usb_drop??'–'}</b> · restarts <b>${t.usb_rst??'–'}</b></span>`;
+    r.querySelector('.facts').innerHTML=`<span>slowest loop <b>${t.loop_max_us!=null?(t.loop_max_us/1000).toFixed(1)+' ms':'–'}</b></span><span>v_th <b>${fmt(t.vth_v,3)} V</b></span><span>sense <b>${fmt(t.sense_v,3)} V</b></span><span>USB drops <b>${t.usb_drop??'–'}</b> · restarts <b>${t.usb_rst??'–'}</b></span>`;
     renderCap(r.querySelector('.cap'),b);renderMag(r.querySelector('.mag'),b);
     b.sensors.forEach((s,i)=>renderSensor(cd.panels[i],s,i))}
   for(const id in cards)if(!seen.has(id)){cards[id].root.remove();delete cards[id]}
@@ -538,7 +540,8 @@ function renderCap(el,b){
   const d=(c.base!=null&&last!=null)?last-c.base:null;
   el.querySelector('.big').innerHTML=t.cap_valid?`${fmt(last,2)} pF <small>${d==null?'measuring baseline…':(d>=0?'+':'')+fmt(d,2)+' pF vs baseline'}</small>`:(b.tele?'timeout':'–');
   drawTrend(el.querySelector('svg'),[{name:'C',color:'var(--s1)',pts:c.hist}],{base:c.base,minSpan:2,unit:'pF'});
-  el.querySelector('.stats').innerHTML=`<span>baseline <b>${fmt(c.base,2)}</b> pF</span><span>largest rise <b>${fmt(c.peak_rise,2)}</b> pF</span>`;
+  const nn=t.cap_n?String(t.cap_n).split('/'):null;
+  el.querySelector('.stats').innerHTML=(nn?`<span>each reading = mean of <b>${nn[0]}</b> samples${nn[1]!==nn[0]?` (of ${nn[1]} taken)`:''}</span>`:'')+(t.cap_sd_ff!=null?`<span>sample spread <b>${t.cap_sd_ff}</b> fF</span>`:'')+`<span>baseline <b>${fmt(c.base,2)}</b> pF</span><span>largest rise <b>${fmt(c.peak_rise,2)}</b> pF</span>`;
   el.querySelector('.checks').innerHTML=[['streaming','Readings streaming'],['touch',`Touch seen (rise ≥ 5 pF) — touch or approach the sense pad`]].map(([k,x])=>`<li class="${c.checks[k]?'y':'n'}">${x}</li>`).join('');
   const v=el.querySelector('.verdict');v.textContent=c.pass?'PASS':'';v.className='verdict '+(c.pass?'pass':'');
 }
