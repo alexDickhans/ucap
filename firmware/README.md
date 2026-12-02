@@ -72,7 +72,7 @@ port open but takes nothing for 2 s, the firmware restarts its USB stack
 once. Each line ends with `usb_drop=` and `usb_rst=` counters for this.
 
 `ucap_check.py` finds every uCap on USB and shows, per board, a live heat map
-of each ToF sensor's full 8×8 depth grid (mm per zone, invalid zones hatched
+of each ToF sensor's full depth grid (4×4 at 60 Hz) (mm per zone, invalid zones hatched
 with their status), the magnetometer (x/y/z, |B|, 60 s trend) and the
 capacitance (60 s trend, touch check), with a pass/fail checklist for each.
 It parses lines with the ROS node's own `serial_parser.py`, so it shows
@@ -144,15 +144,26 @@ Socket-to-sensor mapping is firmware policy (PCB sockets are identical). Change 
 
 ## ToF depth images
 
-Each VL53L5CX runs 8×8 zones at 15 Hz (the sensor's maximum at 8×8). Every
-new frame is sent as one `TOF<n> seq=… res=8x8 mm=… st=…` line (format in
+Each VL53L5CX runs 4×4 zones at 60 Hz, the sensor's maximum at 4×4 (8×8
+caps at 15 Hz; set `TOF_RESOLUTION` and `TOF_RANGING_HZ` in
+`include/tof_vl53l5cx.h`). Every new frame is sent as one
+`TOF<n> seq=… res=4x4 mm=… st=…` line (format in
 `ros2/ucap_sensor/README.md`), and the ROS node publishes it as a depth
 image. The library is built with the `VL53L5CX_DISABLE_*` flags in
 `platformio.ini`, so only distance, target status and target count are read
-over I2C: about 0.3 KB per frame instead of about 1.4 KB, roughly 7.5 ms at
-400 kHz. I2C reads block the main loop, so three sensors take roughly a
-third of loop time. The `tofN=` field in the telemetry line is the mean of
-the valid center zones.
+over I2C. A 4×4 frame then takes about 2.9 ms to read at 400 kHz. The read
+blocks the main loop, so three sensors at 60 Hz spend roughly half of each
+16.7 ms frame period on I2C. The `tofN=` field in the telemetry line is the
+mean of the valid center zones.
+
+Measured on hardware with one VL53L5CX: 61 frames/s with no gaps in `seq`,
+telemetry at 5.0 lines/s, and `loop_max_us` about 4.3 ms.
+
+A sensor that is missing, or stops answering, must not be polled every
+loop: each failed I2C transaction waits out the core's ~100 ms timeout. A
+LIS3MDL that isn't found at boot is never read, and one that fails three
+reads in a row is retried only every 2 s. (Polling an empty J3 socket used
+to cap the whole loop near 9 Hz.)
 
 ## External sensors
 

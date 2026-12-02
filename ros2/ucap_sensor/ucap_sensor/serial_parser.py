@@ -21,7 +21,7 @@ from typing import FrozenSet, List, Optional
 #   [SIM=<src>[,<src>...]] C_fF=<float|timeout> [t_us=<float>] sense_V=<float>
 #     vth_V=<float> [mag_uT=<x>,<y>,<z>] tof0=<-|wait|<int>mm> tof1=... tof2=...
 #
-# ToF grid line, one per new frame per sensor (15 Hz each):
+# ToF grid line, one per new frame per sensor (60 Hz each at 4x4):
 #   [SIM=...] TOF<i> seq=<n> res=<w>x<h> mm=<d0>,...,<dN-1> st=<s0>,...,<sN-1>
 # Zones are in ST ULD order, row-major (index = row * w + col). st is the
 # VL53L5CX target_status; 5 and 9 mean a valid range.

@@ -8,7 +8,7 @@
 namespace {
 constexpr float kTwoPi = 6.2831853f;
 uint32_t g_seq[TofBank::kMax] = {};
-constexpr uint32_t kTofFramePeriodMs = 1000u / 15u;
+constexpr uint32_t kTofFramePeriodMs = 1000u / TOF_RANGING_HZ;
 uint32_t g_last_frame_ms[TofBank::kMax] = {};
 } // namespace
 
@@ -31,20 +31,23 @@ bool sim_tof_poll(unsigned idx, uint32_t now_ms, TofFrame &out) {
    * offset per sensor), tilted so the grid has a left-right gradient. */
   const uint32_t t = (now_ms + idx * (5000u / 3u)) % 5000u;
   const int32_t base = 100 + static_cast<int32_t>((900u * t) / 5000u);
-  /* A closer "object" (3x3 zones, 40% of the wall distance) circling the
-   * grid every 4 s, so motion is visible in the image. */
+  /* A closer "object" (one zone at 4x4, 3x3 zones at 8x8; 40% of the wall
+   * distance) circling the grid every 4 s, so motion is visible. */
+  const int w = (TOF_RESOLUTION == 64) ? 8 : 4;
+  const int half = (w == 8) ? 1 : 0;
   const float a = kTwoPi * static_cast<float>(now_ms % 4000u) / 4000.0f;
-  const int obj_r = 3 + static_cast<int>(2.5f * std::sin(a));
-  const int obj_c = 3 + static_cast<int>(2.5f * std::cos(a));
+  const float rad = (w == 8) ? 2.5f : 1.4f;
+  const int obj_r = static_cast<int>((w - 1) / 2.0f + rad * std::sin(a) + 0.5f);
+  const int obj_c = static_cast<int>((w - 1) / 2.0f + rad * std::cos(a) + 0.5f);
   out = {};
   out.valid = true;
   out.resolution = TOF_RESOLUTION;
   out.seq = ++g_seq[idx];
-  for (int r = 0; r < 8; ++r) {
-    for (int c = 0; c < 8; ++c) {
-      const unsigned z = static_cast<unsigned>(r * 8 + c);
-      int32_t mm = base + (c - 4) * 12;
-      if (r >= obj_r - 1 && r <= obj_r + 1 && c >= obj_c - 1 && c <= obj_c + 1) {
+  for (int r = 0; r < w; ++r) {
+    for (int c = 0; c < w; ++c) {
+      const unsigned z = static_cast<unsigned>(r * w + c);
+      int32_t mm = base + (c - w / 2) * (96 / w);
+      if (r >= obj_r - half && r <= obj_r + half && c >= obj_c - half && c <= obj_c + half) {
         mm = base * 4 / 10;
       }
       out.distance_mm[z] = static_cast<int16_t>(mm);

@@ -112,13 +112,16 @@ GND → GND; power the board from its own USB). Use OpenOCD with
   firmware dropped because USB TX had no room, and USB-stack restarts by the
   stall watchdog since boot. Both should stay 0; a rising `usb_rst` means a
   host is holding the port open without reading.
+- Telemetry also carries `loop_max_us=`, the slowest main-loop pass since the
+  previous line. It's ~4 ms with one ToF attached. Something blocking (for
+  example an I2C timeout, ~100 ms each) shows up here first.
 - Read the port with one program at a time. `cat` plus `cap_plot.py` (or the
   ROS node) each get part of the stream and lines come out garbled.
 - `python3 tools/ucap_check.py` serves a board-check page at
   http://localhost:8766: ToF heat maps, magnetometer, capacitance, with
   pass/fail checklists, for every board on USB.
-- ToF frames arrive as separate `TOF<n> seq=… res=8x8 mm=… st=…` lines
-  (one per new frame, 15 Hz per sensor), between telemetry lines. Parsing
+- ToF frames arrive as separate `TOF<n> seq=… res=4x4 mm=… st=…` lines
+  (one per new frame, 60 Hz per sensor), between telemetry lines. Parsing
   lives in `ros2/ucap_sensor/ucap_sensor/serial_parser.py`, which the node and
   `ucap_check.py` share. Change the format there and in `firmware/src/main.cpp`
   together.

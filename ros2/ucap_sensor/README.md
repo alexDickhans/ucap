@@ -55,10 +55,11 @@ Example:
 C_fF=1234.5 t_us=0.86 sense_V=1.650 vth_V=1.648 mag_uT=12.3,-4.5,50.1 tof0=320mm tof1=- tof2=wait
 ```
 
-Full depth image: one line per new ToF frame per sensor (8×8 zones at 15 Hz):
+Full depth image: one line per new ToF frame per sensor (4×4 zones at 60 Hz;
+the parser also accepts 8×8):
 
 ```
-TOF1 seq=4127 res=8x8 mm=412,410,...,398 st=5,5,...,255
+TOF1 seq=4127 res=4x4 mm=412,410,...,398 st=5,5,...,255
 ```
 
 `mm` and `st` hold one value per zone in ST ULD order, row-major
@@ -112,7 +113,7 @@ ros2 topic echo /ucap/simulated/magnetic_field
 | `magnetic_field` | `sensor_msgs/MagneticField` | Tesla (`uT × 1e-6`) |
 | `tof0/range` .. `tof2/range` | `sensor_msgs/Range` | Meters (`mm × 1e-3`); skipped if `-` or `wait` |
 | `tof0/present` .. `tof2/present` | `std_msgs/Bool` | Device present on that bus |
-| `tof0/depth` .. `tof2/depth` | `sensor_msgs/Image` `16UC1` | Full depth image in mm (8×8), invalid zones = 0 (depth-image convention); frame `<frame_id>_tof<N>` |
+| `tof0/depth` .. `tof2/depth` | `sensor_msgs/Image` `16UC1` | Full depth image in mm (4×4 at 60 Hz), invalid zones = 0 (depth-image convention); frame `<frame_id>_tof<N>` |
 | `tof0/status` .. `tof2/status` | `sensor_msgs/Image` `mono8` | VL53L5CX `target_status` per zone |
 | `tof0/camera_info` .. `tof2/camera_info` | `sensor_msgs/CameraInfo` | Pinhole model from `tof_fov_rad` (45° default), for `depth_image_proc` etc. |
 | `raw` | `std_msgs/String` | Full CDC line (disable with `publish_raw:=false`) |

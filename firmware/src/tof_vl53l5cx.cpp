@@ -16,8 +16,8 @@ void TofBank::begin(TwoWire *buses[kMax]) {
     if (!sensors_[i].isConnected()) {
       continue;
     }
-    /* Full 8x8 depth image at 15 Hz. Resolution must be set before the
-     * frequency (8x8 caps it at 15 Hz). */
+    /* Depth image at TOF_RESOLUTION / TOF_RANGING_HZ. Resolution must be set
+     * before the frequency (the allowed maximum depends on it). */
     if (!sensors_[i].setResolution(TOF_RESOLUTION)) {
       continue;
     }

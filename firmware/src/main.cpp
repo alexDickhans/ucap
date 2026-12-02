@@ -31,7 +31,7 @@
 
 namespace {
 /*
- * One line per new ToF frame (15 Hz per sensor):
+ * One line per new ToF frame (TOF_RANGING_HZ per sensor, 60 Hz at 4x4):
  *   [SIM=...] TOF<i> seq=<n> res=<w>x<h> mm=<d0>,...,<dN-1> st=<s0>,...,<sN-1>
  * Zones in ST ULD order, row-major (index = row * w + col). mm is the
  * distance as reported; st is the VL53L5CX target_status (5 and 9 = valid).
@@ -68,10 +68,40 @@ void send_tof_grid(unsigned idx, const TofFrame &f) {
 }
 
 Lis3mdl *g_mag = nullptr;
+/*
+ * A magnetometer that isn't there costs the core's full I2C timeout
+ * (~100 ms) on every read, which throttled the whole loop to ~9 Hz and the
+ * ToF to ~9 fps. So: never poll one that wasn't found at boot, and if one
+ * stops answering, back off to one retry every kMagRetryMs.
+ */
+constexpr uint8_t kMagMaxFails = 3;
+constexpr uint32_t kMagRetryMs = 2000;
+uint8_t g_mag_fails = 0;
+uint32_t g_mag_retry_at = 0;
+uint32_t g_loop_max_us = 0; /* slowest loop() since the last telemetry line */
+
+MagSample read_mag(uint32_t now) {
+  if (!g_mag) {
+    return MagSample{};
+  }
+  if (g_mag_fails >= kMagMaxFails && static_cast<int32_t>(now - g_mag_retry_at) < 0) {
+    return MagSample{}; /* backing off */
+  }
+  MagSample m = g_mag->read();
+  if (m.valid) {
+    g_mag_fails = 0;
+  } else if (g_mag_fails < kMagMaxFails) {
+    ++g_mag_fails;
+  }
+  if (g_mag_fails >= kMagMaxFails) {
+    g_mag_retry_at = now + kMagRetryMs;
+  }
+  return m;
+}
 TofBank g_tof;
 uint32_t g_last_print_ms = 0;
 /* Latest frame per sensor; kept across loop() calls because sensors
- * produce data at 15 Hz while the loop runs much faster. */
+ * produce data at TOF_RANGING_HZ while the loop runs much faster. */
 TofFrame g_tof_frames[TofBank::kMax] = {};
 } // namespace
 
@@ -107,6 +137,7 @@ void setup() {
     stat_led_event(LedEvent::SensorFound);
   } else {
     Serial.println(F("LIS3MDL missing on I2C0"));
+    g_mag = nullptr; /* don't pay an I2C timeout per loop for it */
   }
 
   TwoWire *tof_buses[TofBank::kMax] = {
@@ -126,6 +157,7 @@ void setup() {
 }
 
 void loop() {
+  const uint32_t loop_t0 = micros();
   bootloader_poll_serial();
   usb_tx_service();
   stat_led_poll_usb_host();
@@ -143,9 +175,7 @@ void loop() {
   }
   const auto tof_present = [](unsigned) { return true; };
 #else
-  if (g_mag) {
-    mag = g_mag->read();
-  }
+  mag = read_mag(now);
   bool new_frame[TofBank::kMax];
   for (unsigned i = 0; i < TofBank::kMax; ++i) {
     new_frame[i] = g_tof.poll(i, frames[i]);
@@ -212,7 +242,15 @@ void loop() {
     line.print(usb_tx_dropped());
     line.print(F(" usb_rst="));
     line.print(usb_tx_restarts());
+    /* Slowest loop() since the last line, in us: a stalled bus shows here. */
+    line.print(F(" loop_max_us="));
+    line.print(g_loop_max_us);
+    g_loop_max_us = 0;
     line.println();
     line.send();
+  }
+  const uint32_t loop_us = micros() - loop_t0;
+  if (loop_us > g_loop_max_us) {
+    g_loop_max_us = loop_us;
   }
 }
