@@ -12,7 +12,8 @@ in `README.md`, the firmware in `firmware/README.md`, and the ROS 2 host in
   - `env:cap_test` — comparator-only bring-up; needs no I2C sensors.
   - `env:ucap_sim` — FAKE magnetometer/ToF (real capacitance) for testing
     the ROS path without sensors. See "Simulated data" below.
-  - `tools/flash.sh` — USB DFU flasher. `tools/cap_plot.py` — live graph.
+  - `tools/flash.sh` — USB DFU flasher. `tools/ucap_check.py` — board check
+    page (ToF depth images, mag, capacitance). `tools/cap_plot.py` — live graph.
 - `ros2/ucap_sensor/` — ament_python node reading the USB CDC telemetry.
 
 ## Building firmware
@@ -113,6 +114,14 @@ GND → GND; power the board from its own USB). Use OpenOCD with
   host is holding the port open without reading.
 - Read the port with one program at a time. `cat` plus `cap_plot.py` (or the
   ROS node) each get part of the stream and lines come out garbled.
+- `python3 tools/ucap_check.py` serves a board-check page at
+  http://localhost:8766: ToF heat maps, magnetometer, capacitance, with
+  pass/fail checklists, for every board on USB.
+- ToF frames arrive as separate `TOF<n> seq=… res=8x8 mm=… st=…` lines
+  (one per new frame, 15 Hz per sensor), between telemetry lines. Parsing
+  lives in `ros2/ucap_sensor/ucap_sensor/serial_parser.py`, which the node and
+  `ucap_check.py` share. Change the format there and in `firmware/src/main.cpp`
+  together.
 - `python3 tools/cap_plot.py` serves a live graph at http://localhost:8765
   and reconnects by itself after a reflash.
 
