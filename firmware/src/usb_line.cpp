@@ -14,37 +14,58 @@ constexpr uint32_t kUsbStallMs = 2000;
 
 /*
  * The core's TX ring is only 128 bytes (2 x 64-byte packets), so
- * availableForWrite() never exceeds 127 and a telemetry line (~170 bytes)
- * can never be queued in one piece. One line is held here and fed into the
- * ring in chunks no larger than the free space, so Serial.write() always
- * returns at once.
+ * availableForWrite() never exceeds 127, while a telemetry line is ~170 B
+ * and an 8x8 TOF line ~450 B. Whole lines are appended to this pending ring
+ * and fed into the core's ring in chunks no larger than its free space, so
+ * Serial.write() always returns at once.
  */
-char g_pend[320];
-size_t g_pend_len = 0;
-size_t g_pend_off = 0;
+constexpr size_t kPend = 2048;
+char g_pend[kPend];
+size_t g_head = 0; /* next byte to send */
+size_t g_used = 0; /* bytes pending */
 uint32_t g_last_progress = 0;
 
 uint32_t g_dropped = 0;
 uint32_t g_restarts = 0;
 
-void clear_pending() { g_pend_len = g_pend_off = 0; }
+void clear_pending() { g_head = g_used = 0; }
 
 void pump() {
-  while (g_pend_off < g_pend_len) {
+  while (g_used > 0) {
     const int room = Serial.availableForWrite();
     if (room <= 0) {
       return;
     }
-    size_t chunk = g_pend_len - g_pend_off;
+    size_t chunk = g_used;
+    if (chunk > kPend - g_head) {
+      chunk = kPend - g_head; /* contiguous run up to the ring's end */
+    }
     if (chunk > static_cast<size_t>(room)) {
       chunk = static_cast<size_t>(room);
     }
     /* chunk <= free space: the core enqueues it in one pass and returns. */
-    Serial.write(reinterpret_cast<const uint8_t *>(g_pend + g_pend_off), chunk);
-    g_pend_off += chunk;
+    Serial.write(reinterpret_cast<const uint8_t *>(g_pend + g_head), chunk);
+    g_head = (g_head + chunk) % kPend;
+    g_used -= chunk;
     g_last_progress = millis();
   }
-  clear_pending();
+  g_head = 0; /* empty: restart at the front to keep runs contiguous */
+}
+
+bool enqueue(const char *data, size_t n) {
+  if (n > kPend - g_used) {
+    return false;
+  }
+  if (g_used == 0) {
+    g_last_progress = millis(); /* stall timer starts with fresh data */
+  }
+  size_t tail = (g_head + g_used) % kPend;
+  for (size_t k = 0; k < n; ++k) {
+    g_pend[tail] = data[k];
+    tail = (tail + 1) % kPend;
+  }
+  g_used += n;
+  return true;
 }
 
 void restart_usb() {
@@ -75,21 +96,18 @@ bool UsbLine::send() {
   const bool overflow = overflow_;
   n_ = 0;
   overflow_ = false;
-  if (n == 0 || overflow || !Serial.dtr()) {
-    if (!Serial.dtr()) {
-      clear_pending(); /* no host: nothing to deliver, and not a stall */
-    }
+  if (!Serial.dtr()) {
+    clear_pending(); /* no host: nothing to deliver, and not a stall */
     return false;
   }
-  pump(); /* finish the previous line first if there is room */
-  if (g_pend_off < g_pend_len) {
-    ++g_dropped; /* previous line still draining: drop this one */
+  if (n == 0 || overflow) {
     return false;
   }
-  memcpy(g_pend, buf_, n);
-  g_pend_len = n;
-  g_pend_off = 0;
-  g_last_progress = millis();
+  if (!enqueue(buf_, n)) {
+    ++g_dropped; /* pending ring full: drop this whole line */
+    pump();
+    return false;
+  }
   pump();
   return true;
 }
@@ -100,7 +118,7 @@ void usb_tx_service() {
     return;
   }
   pump();
-  if (g_pend_off < g_pend_len && millis() - g_last_progress >= kUsbStallMs) {
+  if (g_used > 0 && millis() - g_last_progress >= kUsbStallMs) {
     /* A host is connected but TX has taken nothing for kUsbStallMs: restart
      * the USB device, which re-initializes the CDC queues and TxState. */
     restart_usb();

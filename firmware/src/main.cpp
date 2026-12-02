@@ -30,6 +30,43 @@
  */
 
 namespace {
+/*
+ * One line per new ToF frame (15 Hz per sensor):
+ *   [SIM=...] TOF<i> seq=<n> res=<w>x<h> mm=<d0>,...,<dN-1> st=<s0>,...,<sN-1>
+ * Zones in ST ULD order, row-major (index = row * w + col). mm is the
+ * distance as reported; st is the VL53L5CX target_status (5 and 9 = valid).
+ */
+void send_tof_grid(unsigned idx, const TofFrame &f) {
+  const unsigned n = (f.resolution == 64) ? 64u : 16u;
+  const unsigned w = (n == 64) ? 8u : 4u;
+  UsbLine line;
+#if UCAP_SIMULATE_SENSORS
+  line.print(F("SIM="));
+  line.print(SIM_SOURCES);
+  line.print(' ');
+#endif
+  line.print(F("TOF"));
+  line.print(idx);
+  line.print(F(" seq="));
+  line.print(f.seq);
+  line.print(F(" res="));
+  line.print(w);
+  line.print('x');
+  line.print(w);
+  line.print(F(" mm="));
+  for (unsigned z = 0; z < n; ++z) {
+    if (z) line.print(',');
+    line.print(f.distance_mm[z]);
+  }
+  line.print(F(" st="));
+  for (unsigned z = 0; z < n; ++z) {
+    if (z) line.print(',');
+    line.print(f.status[z]);
+  }
+  line.println();
+  line.send();
+}
+
 Lis3mdl *g_mag = nullptr;
 TofBank g_tof;
 uint32_t g_last_print_ms = 0;
@@ -100,19 +137,28 @@ void loop() {
   const uint32_t now = millis();
 #if UCAP_SIMULATE_SENSORS
   mag = sim_mag_read(now);
+  bool new_frame[TofBank::kMax];
   for (unsigned i = 0; i < TofBank::kMax; ++i) {
-    (void)sim_tof_poll(i, now, frames[i]);
+    new_frame[i] = sim_tof_poll(i, now, frames[i]);
   }
   const auto tof_present = [](unsigned) { return true; };
 #else
   if (g_mag) {
     mag = g_mag->read();
   }
+  bool new_frame[TofBank::kMax];
   for (unsigned i = 0; i < TofBank::kMax; ++i) {
-    (void)g_tof.poll(i, frames[i]);
+    new_frame[i] = g_tof.poll(i, frames[i]);
   }
   const auto tof_present = [](unsigned i) { return g_tof.present(i); };
 #endif
+
+  /* Full depth image: one line per sensor per new frame. */
+  for (unsigned i = 0; i < TofBank::kMax; ++i) {
+    if (new_frame[i]) {
+      send_tof_grid(i, frames[i]);
+    }
+  }
 
   if (now - g_last_print_ms >= 200) {
     g_last_print_ms = now;
@@ -156,8 +202,8 @@ void loop() {
       } else if (!frames[i].valid) {
         line.print(F("wait"));
       } else {
-        /* Center zone of 4x4 (index 5 or 6) as a quick range. */
-        line.print(frames[i].distance_mm[5]);
+        /* Mean of the valid center zones; the full grid is in TOF lines. */
+        line.print(tof_center_mm(frames[i]));
         line.print(F("mm"));
       }
     }

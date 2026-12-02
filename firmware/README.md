@@ -58,6 +58,7 @@ as a CMSIS-DAP probe (`debug_tool = cmsis-dap`).
 USB CDC enumerates as a serial port (115200, though CDC ignores the rate).
 
 ```bash
+python3 tools/ucap_check.py         # board check: ToF depth images, mag, capacitance at http://localhost:8766
 python3 tools/cap_plot.py           # live capacitance graph at http://localhost:8765
 python3 tools/cap_plot.py --csv log.csv
 ```
@@ -69,6 +70,13 @@ which feeds one pending line into the ring in pieces as space frees up and
 drops a line if the previous one is still draining. If a host keeps the
 port open but takes nothing for 2 s, the firmware restarts its USB stack
 once. Each line ends with `usb_drop=` and `usb_rst=` counters for this.
+
+`ucap_check.py` finds every uCap on USB and shows, per board, a live heat map
+of each ToF sensor's full 8×8 depth grid (mm per zone, invalid zones hatched
+with their status), the magnetometer (x/y/z, |B|, 60 s trend) and the
+capacitance (60 s trend, touch check), with a pass/fail checklist for each.
+It parses lines with the ROS node's own `serial_parser.py`, so it shows
+exactly what ROS receives.
 
 `cap_plot.py` uses only the Python standard library. It plots C over time with
 the per-batch spread and the valid-sample rate, reconnects after resets and
@@ -133,6 +141,18 @@ rejects as `ovr`, `nocap` and `to`.
 | 3 | I2C 3 | J6 | PB7 | PC6 | I2C4 | VL53L5CX #2 |
 
 Socket-to-sensor mapping is firmware policy (PCB sockets are identical). Change `BUS_*` in `include/board_pins.h` if you plug differently.
+
+## ToF depth images
+
+Each VL53L5CX runs 8×8 zones at 15 Hz (the sensor's maximum at 8×8). Every
+new frame is sent as one `TOF<n> seq=… res=8x8 mm=… st=…` line (format in
+`ros2/ucap_sensor/README.md`), and the ROS node publishes it as a depth
+image. The library is built with the `VL53L5CX_DISABLE_*` flags in
+`platformio.ini`, so only distance, target status and target count are read
+over I2C: about 0.3 KB per frame instead of about 1.4 KB, roughly 7.5 ms at
+400 kHz. I2C reads block the main loop, so three sensors take roughly a
+third of loop time. The `tofN=` field in the telemetry line is the mean of
+the valid center zones.
 
 ## External sensors
 

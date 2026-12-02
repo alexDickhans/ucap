@@ -11,8 +11,10 @@
  *
  * The values are synthetic patterns, not measurements:
  *   mag  — a vector rotating in XY (|B| = 20 uT, 10 s period), z = -40 uT
- *   tofN — center-zone range sweeping 100..1000 mm (5 s sawtooth), each
- *          sensor offset by a third of the period, new frame at 15 Hz
+ *   tofN — 8x8 grid at 15 Hz: a wall whose center sweeps 100..1000 mm
+ *          (5 s sawtooth, each sensor offset by a third of the period),
+ *          tilted left-right, with a closer 3x3 "object" circling every 4 s;
+ *          zone 0 is flagged invalid (status 255)
  */
 
 #include "lis3mdl.h"

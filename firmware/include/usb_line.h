@@ -11,11 +11,11 @@
  * drains, and write() spins forever: the main loop stops while USB still
  * enumerates. Seen on hardware after killing the ROS node on a Linux VM.
  *
- * UsbLine builds one line in RAM. send() hands it to a one-line pending
- * buffer that is fed into the core's 128-byte TX ring in chunks no larger
- * than its free space (from send() and usb_tx_service()), so loop() never
- * blocks on USB. A new line arriving while the previous one is still
- * draining is dropped and counted.
+ * UsbLine builds one line in RAM. send() appends it whole to a 2 KB pending
+ * ring (or drops and counts it if it doesn't fit), which send() and
+ * usb_tx_service() feed into the core's 128-byte TX ring in chunks no larger
+ * than its free space, so loop() never blocks on USB. 2 KB holds several
+ * 8x8 TOF lines (~450 B each) plus a telemetry line.
  * usb_tx_service() restarts the USB stack if lines keep being dropped for
  * kUsbStallMs while a host is connected; the host re-opens the port. A
  * restart clears the core's DTR flag, so it happens at most once per stall
@@ -33,7 +33,7 @@ public:
   bool send();
 
 private:
-  char buf_[320];
+  char buf_[640];
   size_t n_ = 0;
   bool overflow_ = false;
 };
