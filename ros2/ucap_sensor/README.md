@@ -46,7 +46,7 @@ Telemetry every ~200 ms (`Serial.println` fields, space-separated):
 | Sense ADC | `sense_V=<float>` | volts |
 | Threshold ADC | `vth_V=<float>` | volts |
 | Magnetometer | `mag_uT=<x>,<y>,<z>` | microtesla; omitted if LIS3MDL invalid |
-| ToF 0..2 | `tofN=-` \| `tofN=wait` \| `tofN=<int>mm` | center zone (index 5) of 4×4; `-` = absent |
+| ToF 0..2 | `tofN=-` \| `tofN=wait` \| `tofN=<int>mm` | mean of the valid center zones; `-` = absent; the full grid is in TOF lines |
 | USB health | `usb_drop=<n> usb_rst=<n>` | firmware diagnostics; ignored by the node |
 
 Example:
@@ -54,6 +54,18 @@ Example:
 ```
 C_fF=1234.5 t_us=0.86 sense_V=1.650 vth_V=1.648 mag_uT=12.3,-4.5,50.1 tof0=320mm tof1=- tof2=wait
 ```
+
+Full depth image: one line per new ToF frame per sensor (8×8 zones at 15 Hz):
+
+```
+TOF1 seq=4127 res=8x8 mm=412,410,...,398 st=5,5,...,255
+```
+
+`mm` and `st` hold one value per zone in ST ULD order, row-major
+(index = row × width + col). `st` is the VL53L5CX `target_status`: 5 and 9
+are valid ranges, and anything else (255 = no target) is not. `seq` counts
+frames since boot, so gaps mean dropped frames. A line that is truncated or
+whose value count doesn't match `res` is dropped.
 
 The STAT LED is not encoded on the wire.
 
@@ -73,7 +85,7 @@ The node never publishes fake values on the real topics:
 | `allow_simulated` | Fake sources (`mag`, `tof`) | Real sources (`cap`) |
 | --- | --- | --- |
 | `false` (default) | **dropped**, ERROR logged every 10 s | normal topics |
-| `true` | only `simulated/magnetic_field`, `simulated/tofN/range`, `simulated/tofN/present`, frame ids ending `_SIMULATED`; WARN every 10 s | normal topics |
+| `true` | only `simulated/magnetic_field` and `simulated/tofN/{range,present,depth,status,camera_info}`, frame ids ending `_SIMULATED`; WARN every 10 s | normal topics |
 
 `simulated_sources` (`std_msgs/String`, latched) always says which sources
 the board is faking (`""` when none), and `raw` keeps the `SIM=` prefix.
@@ -100,6 +112,9 @@ ros2 topic echo /ucap/simulated/magnetic_field
 | `magnetic_field` | `sensor_msgs/MagneticField` | Tesla (`uT × 1e-6`) |
 | `tof0/range` .. `tof2/range` | `sensor_msgs/Range` | Meters (`mm × 1e-3`); skipped if `-` or `wait` |
 | `tof0/present` .. `tof2/present` | `std_msgs/Bool` | Device present on that bus |
+| `tof0/depth` .. `tof2/depth` | `sensor_msgs/Image` `16UC1` | Full depth image in mm (8×8), invalid zones = 0 (depth-image convention); frame `<frame_id>_tof<N>` |
+| `tof0/status` .. `tof2/status` | `sensor_msgs/Image` `mono8` | VL53L5CX `target_status` per zone |
+| `tof0/camera_info` .. `tof2/camera_info` | `sensor_msgs/CameraInfo` | Pinhole model from `tof_fov_rad` (45° default), for `depth_image_proc` etc. |
 | `raw` | `std_msgs/String` | Full CDC line (disable with `publish_raw:=false`) |
 | `simulated_sources` | `std_msgs/String` (latched) | Sources the firmware is faking, `""` for real firmware |
 | `simulated/...` | as above | FAKE data, only with `allow_simulated:=true` |

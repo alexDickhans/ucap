@@ -1,6 +1,7 @@
 """Parse uCap v1 USB CDC telemetry lines exactly as firmware emits them.
 
-Source of truth: firmware/src/main.cpp (loop print every ~200 ms).
+Source of truth: firmware/src/main.cpp (telemetry every ~200 ms, plus one
+TOF grid line per new ToF frame).
 """
 
 from __future__ import annotations
@@ -19,6 +20,11 @@ from typing import FrozenSet, List, Optional
 # Telemetry line template (spaces between fields, trailing newline stripped):
 #   [SIM=<src>[,<src>...]] C_fF=<float|timeout> [t_us=<float>] sense_V=<float>
 #     vth_V=<float> [mag_uT=<x>,<y>,<z>] tof0=<-|wait|<int>mm> tof1=... tof2=...
+#
+# ToF grid line, one per new frame per sensor (15 Hz each):
+#   [SIM=...] TOF<i> seq=<n> res=<w>x<h> mm=<d0>,...,<dN-1> st=<s0>,...,<sN-1>
+# Zones are in ST ULD order, row-major (index = row * w + col). st is the
+# VL53L5CX target_status; 5 and 9 mean a valid range.
 #
 # A leading SIM= token comes only from the env:ucap_sim firmware build and
 # names the sources whose values are FAKE (e.g. SIM=mag,tof). See
@@ -54,6 +60,13 @@ class TelemetrySample:
     def is_simulated(self) -> bool:
         return bool(self.simulated)
 
+
+_RE_TOF_GRID = re.compile(
+    r'^TOF([0-2]) seq=(\d+) res=(\d+)x(\d+) mm=(-?\d+(?:,-?\d+)*) st=(\d+(?:,\d+)*)\s*$'
+)
+# ST target_status codes treated as a valid range (5 = valid, 9 = valid with
+# large pulse / merged target). Matches tof_status_valid() in the firmware.
+TOF_VALID_STATUS = frozenset({5, 9})
 
 _RE_SIM = re.compile(r'^SIM=([A-Za-z0-9_,]*)\s+')
 _RE_C_FF = re.compile(r'^C_fF=(timeout|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)')
@@ -134,3 +147,46 @@ def parse_telemetry_line(line: str) -> Optional[TelemetrySample]:
         sample.tof[idx] = reading
 
     return sample
+
+
+@dataclass
+class TofGrid:
+    """One full VL53L5CX frame (all zones) from a TOF line."""
+
+    raw: str
+    index: int                 # sensor 0..2 (sockets J4..J6)
+    seq: int                   # frame counter since boot, per sensor
+    width: int
+    height: int
+    distance_mm: List[int]     # row-major, len = width * height
+    status: List[int]          # VL53L5CX target_status per zone
+    simulated: FrozenSet[str] = frozenset()
+
+    @property
+    def is_simulated(self) -> bool:
+        return bool(self.simulated)
+
+    def valid(self, zone: int) -> bool:
+        return self.status[zone] in TOF_VALID_STATUS
+
+    def depth_mm_or_zero(self) -> List[int]:
+        """Distances with invalid zones as 0 (depth-image convention)."""
+        return [d if self.status[z] in TOF_VALID_STATUS and d > 0 else 0
+                for z, d in enumerate(self.distance_mm)]
+
+
+def parse_tof_grid_line(line: str) -> Optional[TofGrid]:
+    """Parse one TOF grid line. Returns None for anything else or a bad line."""
+    raw = line.strip()
+    simulated, text = _split_sim(raw)
+    m = _RE_TOF_GRID.match(text)
+    if not m:
+        return None
+    w, h = int(m.group(3)), int(m.group(4))
+    mm = [int(v) for v in m.group(5).split(',')]
+    st = [int(v) for v in m.group(6).split(',')]
+    if w <= 0 or h <= 0 or len(mm) != w * h or len(st) != w * h:
+        return None  # truncated or inconsistent line: drop it
+    return TofGrid(raw=raw, index=int(m.group(1)), seq=int(m.group(2)),
+                   width=w, height=h, distance_mm=mm, status=st,
+                   simulated=simulated)

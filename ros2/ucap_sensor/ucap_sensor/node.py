@@ -8,10 +8,10 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from sensor_msgs.msg import MagneticField, Range
+from sensor_msgs.msg import CameraInfo, Image, MagneticField, Range
 from std_msgs.msg import Bool, Float64, String
 
-from ucap_sensor.serial_parser import parse_telemetry_line
+from ucap_sensor.serial_parser import TofGrid, parse_telemetry_line, parse_tof_grid_line
 from ucap_sensor.sim_policy import Route, frame, routes, topic
 
 try:
@@ -147,6 +147,46 @@ class UcapSensorNode(Node):
         msg.data = ','.join(sorted(sources))
         self._pub_sim_sources.publish(msg)
 
+    def _handle_tof_grid(self, grid: TofGrid) -> None:
+        """Publish one full ToF frame as a depth image (+ status, camera info).
+
+        tof<i>/depth        sensor_msgs/Image 16UC1, millimetres, invalid zones = 0
+        tof<i>/status       sensor_msgs/Image mono8, VL53L5CX target_status per zone
+        tof<i>/camera_info  sensor_msgs/CameraInfo, pinhole from tof_fov_rad
+        Row-major in ST zone order; simulated frames go to simulated/ only.
+        """
+        self._publish_sim_sources(grid.simulated)
+        rt = routes(grid.simulated, self._allow_simulated)['tof']
+        if rt is Route.DROP:
+            return
+        i, w, h = grid.index, grid.width, grid.height
+        header_frame = frame(f'{self._frame_id}_tof{i}', rt)
+        stamp = self.get_clock().now().to_msg()
+
+        depth = Image()
+        depth.header.stamp = stamp
+        depth.header.frame_id = header_frame
+        depth.height, depth.width = h, w
+        depth.encoding = '16UC1'
+        depth.is_bigendian = 0
+        depth.step = w * 2
+        depth.data = b''.join(min(d, 0xFFFF).to_bytes(2, 'little')
+                              for d in grid.depth_mm_or_zero())
+        self._send(Image, f'tof{i}/depth', rt, depth)
+
+        status = Image()
+        status.header = depth.header
+        status.height, status.width = h, w
+        status.encoding = 'mono8'
+        status.is_bigendian = 0
+        status.step = w
+        status.data = bytes(min(max(v, 0), 255) for v in grid.status)
+        self._send(Image, f'tof{i}/status', rt, status)
+
+        info = _tof_camera_info(w, h, self._tof_fov)
+        info.header = depth.header
+        self._send(CameraInfo, f'tof{i}/camera_info', rt, info)
+
     def _handle_line(self, line: str) -> None:
         if not line:
             return
@@ -155,6 +195,11 @@ class UcapSensorNode(Node):
             msg = String()
             msg.data = line
             self._pub_raw.publish(msg)
+
+        grid = parse_tof_grid_line(line)
+        if grid is not None:
+            self._handle_tof_grid(grid)
+            return
 
         sample = parse_telemetry_line(line)
         if sample is None:
@@ -243,6 +288,21 @@ class UcapSensorNode(Node):
             if math.isnan(rng.range):
                 continue
             self._send(Range, f'tof{i}/range', rt, rng)
+
+
+def _tof_camera_info(width: int, height: int, fov_rad: float) -> CameraInfo:
+    """Pinhole model for a square zone grid spanning fov_rad on each axis."""
+    info = CameraInfo()
+    info.width, info.height = width, height
+    fx = (width / 2.0) / math.tan(fov_rad / 2.0)
+    fy = (height / 2.0) / math.tan(fov_rad / 2.0)
+    cx, cy = (width - 1) / 2.0, (height - 1) / 2.0
+    info.distortion_model = 'plumb_bob'
+    info.d = [0.0] * 5
+    info.k = [fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0]
+    info.r = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    info.p = [fx, 0.0, cx, 0.0, 0.0, fy, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
+    return info
 
 
 def main(args=None) -> None:
