@@ -7,6 +7,7 @@
 #include "lis3mdl.h"
 #include "stat_led.h"
 #include "tof_vl53l5cx.h"
+#include "usb_line.h"
 #if UCAP_SIMULATE_SENSORS
 #include "sim_sensors.h"
 #endif
@@ -89,6 +90,7 @@ void setup() {
 
 void loop() {
   bootloader_poll_serial();
+  usb_tx_service();
   stat_led_poll_usb_host();
   stat_led_update();
   CapSample cap = cap_sense_measure();
@@ -114,50 +116,57 @@ void loop() {
 
   if (now - g_last_print_ms >= 200) {
     g_last_print_ms = now;
+    UsbLine line; /* queued whole or dropped; never blocks */
 
 #if UCAP_SIMULATE_SENSORS
     /* First token marks every line carrying FAKE values. */
-    Serial.print(F("SIM="));
-    Serial.print(SIM_SOURCES);
-    Serial.print(' ');
+    line.print(F("SIM="));
+    line.print(SIM_SOURCES);
+    line.print(' ');
 #endif
-    Serial.print(F("C_fF="));
+    line.print(F("C_fF="));
     if (cap.valid) {
-      Serial.print(cap.capacitance_f * 1e15f, 1);
-      Serial.print(F(" t_us="));
-      Serial.print(cap.time_s * 1e6f, 3); /* ~6 ns/tick: keep ns digits */
+      line.print(cap.capacitance_f * 1e15f, 1);
+      line.print(F(" t_us="));
+      line.print(cap.time_s * 1e6f, 3); /* ~6 ns/tick: keep ns digits */
     } else {
-      Serial.print(F("timeout"));
+      line.print(F("timeout"));
     }
 
-    Serial.print(F(" sense_V="));
-    Serial.print(adc.sense_v, 3);
-    Serial.print(F(" vth_V="));
-    Serial.print(adc.vth_v, 3);
+    line.print(F(" sense_V="));
+    line.print(adc.sense_v, 3);
+    line.print(F(" vth_V="));
+    line.print(adc.vth_v, 3);
 
     if (mag.valid) {
-      Serial.print(F(" mag_uT="));
-      Serial.print(mag.x_uT, 1);
-      Serial.print(',');
-      Serial.print(mag.y_uT, 1);
-      Serial.print(',');
-      Serial.print(mag.z_uT, 1);
+      line.print(F(" mag_uT="));
+      line.print(mag.x_uT, 1);
+      line.print(',');
+      line.print(mag.y_uT, 1);
+      line.print(',');
+      line.print(mag.z_uT, 1);
     }
 
     for (unsigned i = 0; i < TofBank::kMax; ++i) {
-      Serial.print(F(" tof"));
-      Serial.print(i);
-      Serial.print('=');
+      line.print(F(" tof"));
+      line.print(i);
+      line.print('=');
       if (!tof_present(i)) {
-        Serial.print(F("-"));
+        line.print(F("-"));
       } else if (!frames[i].valid) {
-        Serial.print(F("wait"));
+        line.print(F("wait"));
       } else {
         /* Center zone of 4x4 (index 5 or 6) as a quick range. */
-        Serial.print(frames[i].distance_mm[5]);
-        Serial.print(F("mm"));
+        line.print(frames[i].distance_mm[5]);
+        line.print(F("mm"));
       }
     }
-    Serial.println();
+    /* USB health: TX-queue drops and watchdog restarts since boot. */
+    line.print(F(" usb_drop="));
+    line.print(usb_tx_dropped());
+    line.print(F(" usb_rst="));
+    line.print(usb_tx_restarts());
+    line.println();
+    line.send();
   }
 }

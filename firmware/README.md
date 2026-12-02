@@ -62,6 +62,17 @@ python3 tools/cap_plot.py           # live capacitance graph at http://localhost
 python3 tools/cap_plot.py --csv log.csv
 ```
 
+`tools/serial_bridge.py` forwards the port to a VM over TCP when USB
+passthrough misbehaves (see AGENTS.md, "Testing on a Parallels VM").
+
+Output never blocks the firmware. The core's USB transmit ring is only
+128 bytes, and `Serial.write()`/`flush()` can wait forever if a host
+abandons a transfer. Telemetry goes through `UsbLine` (`src/usb_line.cpp`),
+which feeds one pending line into the ring in pieces as space frees up and
+drops a line if the previous one is still draining. If a host keeps the
+port open but takes nothing for 2 s, the firmware restarts its USB stack
+once. Each line ends with `usb_drop=` and `usb_rst=` counters for this.
+
 `cap_plot.py` uses only the Python standard library. It plots C over time with
 the per-batch spread and the valid-sample rate, reconnects after resets and
 reflashes, and reads both the `cap_test` and `ucap` line formats. Only one

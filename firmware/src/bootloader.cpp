@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "usb_line.h"
+
 namespace {
 /* STM32G4 system memory (ROM bootloader), RM0440 / AN2606. */
 constexpr uint32_t kSystemMemory = 0x1FFF0000u;
@@ -9,9 +11,11 @@ constexpr uint32_t kSystemMemory = 0x1FFF0000u;
 
 void bootloader_check_byte(int c) {
   if (c == 'B') {
-    Serial.println(F("entering DFU bootloader"));
-    Serial.flush();
-    delay(20);
+    /* Never Serial.flush(): it spins forever if USB TX is stuck. */
+    UsbLine line;
+    line.println(F("entering DFU bootloader"));
+    line.send();
+    delay(30);
     bootloader_jump();
   }
 }

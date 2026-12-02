@@ -18,6 +18,7 @@
 #include "board_pins.h"
 #include "cap_sense.h"
 #include "stat_led.h"
+#include "usb_line.h"
 
 #include <Arduino.h>
 #include <cmath>
@@ -37,10 +38,12 @@ void run_command() {
     } else if (g_cmd[0] == 'f' && v >= 0 && v <= 15) {
       cap_sense_set_filter(static_cast<uint8_t>(v));
     }
-    Serial.print(F("set hyst="));
-    Serial.print(cap_sense_hysteresis());
-    Serial.print(F(" filt="));
-    Serial.println(cap_sense_filter());
+    UsbLine reply;
+    reply.print(F("set hyst="));
+    reply.print(cap_sense_hysteresis());
+    reply.print(F(" filt="));
+    reply.println(cap_sense_filter());
+    reply.send();
   }
   g_cmd_len = 0;
 }
@@ -88,6 +91,7 @@ void setup() {
 
 void loop() {
   poll_serial();
+  usb_tx_service();
   stat_led_poll_usb_host();
   stat_led_update();
   unsigned valid = 0;
@@ -114,10 +118,11 @@ void loop() {
 
   const AdcDiagSample adc = adc_diag_read();
 
-  Serial.print(F("n="));
-  Serial.print(valid);
-  Serial.print('/');
-  Serial.print(kBatch);
+  UsbLine line; /* queued whole or dropped; never blocks */
+  line.print(F("n="));
+  line.print(valid);
+  line.print('/');
+  line.print(kBatch);
 
   if (valid) {
     const double mean = sum / valid;
@@ -126,45 +131,51 @@ void loop() {
     const double t_s = mean * tick_s;
     const double farads_per_tick = tick_s / (CAP_R_OHMS * 0.693147);
 
-    Serial.print(F(" ticks="));
-    Serial.print(mean, 1);
-    Serial.print(F("+-"));
-    Serial.print(sd, 1);
-    Serial.print(F(" ["));
-    Serial.print(tmin);
-    Serial.print(F(".."));
-    Serial.print(tmax);
-    Serial.print(F("] t_us="));
-    Serial.print(t_s * 1e6, 3);
-    Serial.print(F(" C_pF="));
-    Serial.print(mean * farads_per_tick * 1e12, 3);
-    Serial.print(F(" sd_fF="));
-    Serial.print(sd * farads_per_tick * 1e15, 1);
+    line.print(F(" ticks="));
+    line.print(mean, 1);
+    line.print(F("+-"));
+    line.print(sd, 1);
+    line.print(F(" ["));
+    line.print(tmin);
+    line.print(F(".."));
+    line.print(tmax);
+    line.print(F("] t_us="));
+    line.print(t_s * 1e6, 3);
+    line.print(F(" C_pF="));
+    line.print(mean * farads_per_tick * 1e12, 3);
+    line.print(F(" sd_fF="));
+    line.print(sd * farads_per_tick * 1e15, 1);
   } else {
-    Serial.print(F(" timeout"));
+    line.print(F(" timeout"));
   }
 
-  Serial.print(F(" sense_V="));
-  Serial.print(adc.sense_v, 3);
-  Serial.print(F(" vth_V="));
-  Serial.print(adc.vth_v, 3);
-  Serial.print(F(" comp="));
-  Serial.print(comp1_output() ? 1 : 0);
-  Serial.print(F(" ovr="));
-  Serial.print(ovr);
-  Serial.print(F(" nocap="));
-  Serial.print(nocap);
-  Serial.print(F(" to="));
-  Serial.print(to);
-  Serial.print(F(" hyst="));
-  Serial.print(cap_sense_hysteresis());
-  Serial.print(F(" filt="));
-  Serial.println(cap_sense_filter());
+  line.print(F(" sense_V="));
+  line.print(adc.sense_v, 3);
+  line.print(F(" vth_V="));
+  line.print(adc.vth_v, 3);
+  line.print(F(" comp="));
+  line.print(comp1_output() ? 1 : 0);
+  line.print(F(" ovr="));
+  line.print(ovr);
+  line.print(F(" nocap="));
+  line.print(nocap);
+  line.print(F(" to="));
+  line.print(to);
+  line.print(F(" hyst="));
+  line.print(cap_sense_hysteresis());
+  line.print(F(" filt="));
+  line.print(cap_sense_filter());
+  line.print(F(" usb_drop="));
+  line.print(usb_tx_dropped());
+  line.print(F(" usb_rst="));
+  line.println(usb_tx_restarts());
+  line.send();
 
   /* ~200 ms between batches, keeping the LED and 'B' command responsive. */
   const uint32_t t_wait = millis();
   while (millis() - t_wait < 200) {
     poll_serial();
+    usb_tx_service();
     stat_led_poll_usb_host();
     stat_led_update();
   }

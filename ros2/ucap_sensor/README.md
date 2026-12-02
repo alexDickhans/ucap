@@ -47,6 +47,7 @@ Telemetry every ~200 ms (`Serial.println` fields, space-separated):
 | Threshold ADC | `vth_V=<float>` | volts |
 | Magnetometer | `mag_uT=<x>,<y>,<z>` | microtesla; omitted if LIS3MDL invalid |
 | ToF 0..2 | `tofN=-` \| `tofN=wait` \| `tofN=<int>mm` | center zone (index 5) of 4×4; `-` = absent |
+| USB health | `usb_drop=<n> usb_rst=<n>` | firmware diagnostics; ignored by the node |
 
 Example:
 
