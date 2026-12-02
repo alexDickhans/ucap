@@ -53,3 +53,22 @@ def test_negative_tof_distance_token():
     assert s.tof[0].distance_mm == -1
     assert s.tof[1].distance_mm == 0
     assert s.tof[2].distance_mm == 4095
+
+
+def test_averaged_capacitance_and_diagnostic_fields():
+    # Firmware reports the mean of every sample since the previous line plus
+    # diagnostics (cap_n, cap_sd_fF, usb_*, loop_max_us); the parser must keep
+    # reading the standard fields and ignore the rest.
+    line = (
+        'C_fF=113893.4 t_us=78.947 cap_n=46/46 cap_sd_fF=188 sense_V=0.524 '
+        'vth_V=1.633 tof0=510mm tof1=- tof2=- usb_drop=0 usb_rst=0 loop_max_us=4252'
+    )
+    s = parse_telemetry_line(line)
+    assert s is not None and s.capacitance_valid
+    assert s.capacitance_fF == 113893.4
+    assert s.charge_time_us == 78.947
+    assert s.vth_v == 1.633
+    assert s.tof[0].distance_mm == 510 and not s.tof[1].present
+
+    t = parse_telemetry_line('C_fF=timeout cap_n=0/40 sense_V=0.5 vth_V=1.6 tof0=- tof1=- tof2=-')
+    assert t is not None and not t.capacitance_valid and t.capacitance_fF is None

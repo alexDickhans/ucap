@@ -80,6 +80,27 @@ uint8_t g_mag_fails = 0;
 uint32_t g_mag_retry_at = 0;
 uint32_t g_loop_max_us = 0; /* slowest loop() since the last telemetry line */
 
+/*
+ * Capacitance: the loop measures every pass (hundreds of times a second),
+ * but telemetry goes out every 200 ms. Accumulate every valid sample in
+ * between and report the mean (C_fF, t_us), the count (cap_n=valid/taken)
+ * and the per-sample spread (cap_sd_fF). Averaging N samples cuts the
+ * reported noise by about sqrt(N).
+ */
+struct CapAccum {
+  double sum_c = 0, sum_c2 = 0, sum_t = 0;
+  uint32_t n = 0, taken = 0;
+  void add(const CapSample &s) {
+    ++taken;
+    if (!s.valid) return;
+    sum_c += s.capacitance_f;
+    sum_c2 += static_cast<double>(s.capacitance_f) * s.capacitance_f;
+    sum_t += s.time_s;
+    ++n;
+  }
+};
+CapAccum g_cap;
+
 MagSample read_mag(uint32_t now) {
   if (!g_mag) {
     return MagSample{};
@@ -162,7 +183,7 @@ void loop() {
   usb_tx_service();
   stat_led_poll_usb_host();
   stat_led_update();
-  CapSample cap = cap_sense_measure();
+  g_cap.add(cap_sense_measure());
   AdcDiagSample adc = adc_diag_read();
   MagSample mag{};
   TofFrame *frames = g_tof_frames;
@@ -200,13 +221,28 @@ void loop() {
     line.print(SIM_SOURCES);
     line.print(' ');
 #endif
+    /* Mean of every capacitance sample since the previous line. */
+    const CapAccum acc = g_cap;
+    g_cap = CapAccum{};
     line.print(F("C_fF="));
-    if (cap.valid) {
-      line.print(cap.capacitance_f * 1e15f, 1);
+    if (acc.n > 0) {
+      const double mean_c = acc.sum_c / acc.n;
+      line.print(mean_c * 1e15, 1);
       line.print(F(" t_us="));
-      line.print(cap.time_s * 1e6f, 3); /* ~6 ns/tick: keep ns digits */
+      line.print(acc.sum_t / acc.n * 1e6, 3); /* ~6 ns/tick: keep ns digits */
     } else {
       line.print(F("timeout"));
+    }
+    line.print(F(" cap_n="));
+    line.print(acc.n);
+    line.print('/');
+    line.print(acc.taken);
+    if (acc.n > 1) {
+      const double mean_c = acc.sum_c / acc.n;
+      double var = (acc.sum_c2 - acc.n * mean_c * mean_c) / (acc.n - 1);
+      if (var < 0) var = 0;
+      line.print(F(" cap_sd_fF="));
+      line.print(sqrt(var) * 1e15, 0);
     }
 
     line.print(F(" sense_V="));

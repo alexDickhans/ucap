@@ -41,7 +41,8 @@ Telemetry every ~200 ms (`Serial.println` fields, space-separated):
 
 | Field | Firmware emission | Notes |
 | --- | --- | --- |
-| Capacitance | `C_fF=<float>` or `C_fF=timeout` | femtofarads; `t_us=` only when valid |
+| Capacitance | `C_fF=<float>` or `C_fF=timeout` | femtofarads, mean of every sample since the previous line; `t_us=` only when valid |
+| Averaging | `cap_n=<valid>/<taken> cap_sd_fF=<n>` | samples in that mean, and their spread; diagnostics, ignored by the node |
 | Charge time | `t_us=<float>` | microseconds; omitted on timeout |
 | Sense ADC | `sense_V=<float>` | volts |
 | Threshold ADC | `vth_V=<float>` | volts |

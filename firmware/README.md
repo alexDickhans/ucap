@@ -142,6 +142,16 @@ rejects as `ovr`, `nocap` and `to`.
 
 Socket-to-sensor mapping is firmware policy (PCB sockets are identical). Change `BUS_*` in `include/board_pins.h` if you plug differently.
 
+## Capacitance averaging
+
+The main loop measures capacitance on every pass, a few hundred times per
+second, and each 200 ms telemetry line reports the mean of every valid
+sample since the previous line (`C_fF`, `t_us`), with `cap_n=valid/taken`
+and the per-sample spread `cap_sd_fF`. Measured with two ToF sensors at
+60 Hz: about 96 samples per line, line-to-line noise 28 fF (189 fF with
+single samples). Slow drift doesn't average away, so the floor is above the
+ideal spread / sqrt(n).
+
 ## ToF depth images
 
 Each VL53L5CX runs 4×4 zones at 60 Hz, the sensor's maximum at 4×4 (8×8

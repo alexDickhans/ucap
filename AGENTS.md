@@ -112,6 +112,8 @@ GND → GND; power the board from its own USB). Use OpenOCD with
   firmware dropped because USB TX had no room, and USB-stack restarts by the
   stall watchdog since boot. Both should stay 0; a rising `usb_rst` means a
   host is holding the port open without reading.
+- `C_fF` is the mean of every capacitance sample since the previous line
+  (`cap_n=valid/taken`, `cap_sd_fF` = per-sample spread).
 - Telemetry also carries `loop_max_us=`, the slowest main-loop pass since the
   previous line. It's ~4 ms with one ToF attached. Something blocking (for
   example an I2C timeout, ~100 ms each) shows up here first.
