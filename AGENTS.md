@@ -15,6 +15,10 @@ in `README.md`, the firmware in `firmware/README.md`, and the ROS 2 host in
   - `tools/flash.sh` — USB DFU flasher. `tools/ucap_check.py` — board check
     page (ToF depth images, mag, capacitance). `tools/cap_plot.py` — live graph.
 - `ros2/ucap_sensor/` — ament_python node reading the USB CDC telemetry.
+- `docs/mechanical/` — mechanical drawings and enclosure notes. The SVGs and
+  `dimensions.md` are generated from `ucap/ucap.kicad_pcb` by
+  `docs/mechanical/tools/make_drawings.py`. Rerun it after layout changes,
+  and don't edit those files by hand.
 
 ## Building firmware
 

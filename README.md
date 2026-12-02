@@ -108,6 +108,13 @@ PlatformIO firmware for the STM32G474 lives in [`firmware/`](firmware/README.md)
 
 [`ros2/ucap_sensor/`](ros2/ucap_sensor/README.md) is an `ament_python` node that reads the board’s USB CDC telemetry (115200) and publishes capacitance, ADC, magnetometer, and ToF topics.
 
+## Mechanical
+
+Drawings and design notes for enclosures and mounts live in
+[`docs/mechanical/`](docs/mechanical/README.md): dimensioned top, bottom and
+side views, every hole and connector position, part heights, and what to
+watch for around the sense electrode, magnetometer and ToF sensors.
+
 ## Design files
 
 - `ucap/ucap.kicad_pro`, `ucap/ucap.kicad_sch`, `ucap/ucap.kicad_pcb` — KiCad 10 project
