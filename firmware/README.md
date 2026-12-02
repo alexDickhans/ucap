@@ -4,16 +4,73 @@ PlatformIO + Arduino (STM32 core) firmware for the STM32G474CEUx on uCap v1.
 
 Pin map and nets come from `ucap/ucap.kicad_sch`, the BOM, and the board README — not invented.
 
-## Build / flash
+## Build
 
 ```bash
 cd firmware
-pio run
-pio run -t upload   # ST-Link on J2 (SWDIO/SWCLK/GND only — no NRST on the connector)
-pio device monitor
+pio run                 # env:ucap (full sensor firmware) and env:cap_test
+pio run -e cap_test     # comparator-only bring-up, no I2C sensors needed
 ```
 
-USB CDC enumerates as a serial port for telemetry.
+PlatformIO has no generic G474CE board, so `platformio.ini` uses the
+`weact_g474ceu6` definition (same chip and variant folder) with the variant's
+*generic* files. The WeAct clock setup needs an HSE crystal, which uCap does
+not have; the generic one runs from HSI16 (PLL → 150 MHz) and clocks USB from
+HSI48 + CRS.
+
+## Flash over USB (DFU)
+
+The STM32G474 ROM bootloader does USB DFU through J1, so no programmer is
+needed.
+
+```bash
+tools/flash.sh .pio/build/ucap/firmware.bin       # or .pio/build/cap_test/firmware.bin
+```
+
+- **Board running uCap firmware:** `flash.sh` sends `B` on the USB serial
+  port, the firmware jumps into the ROM bootloader (STAT LED goes solid), and
+  dfu-util flashes it. About 7–8 s round trip, no jumper.
+- **Blank board, or firmware without the `B` command:** hold BOOT0 high once.
+  There is no button: with USB unplugged, short the PB8 end of R10 (the end
+  not on ground) to the 3v3 pad TP4, plug in USB, then release. The board
+  shows up as `0483:df11`; run `flash.sh`.
+
+dfu-util prints `Error during download get_status` after the leave request.
+That is the chip resetting into the new firmware; success is the
+`File downloaded successfully` line.
+
+SWD is also available on J2 (SWCLK, GND, SWDIO; the Raspberry Pi 3-pin debug
+pinout, no NRST). A Pico running Raspberry Pi's `debugprobe` firmware works
+as a CMSIS-DAP probe (`debug_tool = cmsis-dap`).
+
+## Telemetry and tools
+
+USB CDC enumerates as a serial port (115200, though CDC ignores the rate).
+
+```bash
+python3 tools/cap_plot.py           # live capacitance graph at http://localhost:8765
+python3 tools/cap_plot.py --csv log.csv
+```
+
+`cap_plot.py` uses only the Python standard library. It plots C over time with
+the per-batch spread and the valid-sample rate, reconnects after resets and
+reflashes, and reads both the `cap_test` and `ucap` line formats. Only one
+program should read the port at a time; two readers split the lines between
+them.
+
+## STAT LED
+
+D1 (PA5) is off during normal running and lights only at key moments:
+
+| When | LED |
+| --- | --- |
+| Power-up / init | solid while `setup()` runs |
+| I2C sensor found at boot (`ucap`) | one short blink per sensor |
+| Host opens the USB port (ROS node, `cap_plot.py`, a terminal) | two quick blinks |
+| Host closes the port | one long blink |
+| Entering DFU via `B` | solid, stays on in the bootloader |
+
+Host connection is the CDC DTR line, which pyserial and terminals raise on open.
 
 ## Capacitance (COMP1 + TIM2)
 
@@ -25,7 +82,7 @@ Schematic sheet **RC Delay Sensing**:
 | `sense` | PA1 | `COMP1_INP` (also `ADC1_IN2`) |
 | `v_th` | PA4 | `COMP1_INM` from R7/R8 = Vdd/2 (also `ADC2_IN17`) |
 
-Measurement: discharge → arm TIM2 CH1 capture (COMP1_OUT via TISEL) → reset TIM2 → drive PA0 high → hardware latches TIM2 on threshold; the COMP1 EXTI interrupt stops charging. TIM2 runs unprescaled (~170 MHz, ~5.9 ns/tick); its 32-bit range covers the full timeout, so resolution is never reduced.  
+Measurement: discharge → arm TIM2 CH1 capture (COMP1_OUT via TISEL) → reset TIM2 → drive PA0 high → hardware latches TIM2 on threshold; the COMP1 EXTI interrupt stops charging. TIM2 runs unprescaled at the timer clock (150 MHz with the generic clock setup, ~6.7 ns/tick; the rate is read from the clock tree at init); its 32-bit range covers the full timeout, so resolution is never reduced.  
 With Vth = 0.5·Vdd: `C = t / (R · ln(2))`, R = 1 MΩ.
 
 ## I2C buses (Qwiic J3–J6)
