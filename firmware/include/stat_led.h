@@ -12,6 +12,7 @@
  *                      node, cap_plot.py, a terminal — anything raising DTR)
  *   HostDisconnected   one 400 ms blink
  *   Bootloader         solid on, left lit through the jump into DFU
+ *   Simulated          three slow 300 ms blinks at boot (env:ucap_sim only)
  *
  * Patterns are non-blocking: call stat_led_update() from loop().
  */
@@ -20,6 +21,7 @@ enum class LedEvent : uint8_t {
   SensorFound,
   HostConnected,
   HostDisconnected,
+  Simulated,          /* three slow blinks at boot: sim firmware */
 };
 
 void stat_led_init();

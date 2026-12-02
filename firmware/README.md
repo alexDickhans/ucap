@@ -10,7 +10,17 @@ Pin map and nets come from `ucap/ucap.kicad_sch`, the BOM, and the board README 
 cd firmware
 pio run                 # env:ucap (full sensor firmware) and env:cap_test
 pio run -e cap_test     # comparator-only bring-up, no I2C sensors needed
+pio run -e ucap_sim     # FAKE mag + ToF, real capacitance (testing only)
 ```
+
+`env:ucap_sim` exists to exercise the USB/ROS path before the sensors
+arrive. It never touches the real I2C devices. It prints a
+`!!! SIMULATED-SENSOR FIRMWARE !!!` banner at boot and blinks STAT three
+times slowly. Every telemetry line starts with `SIM=mag,tof`. The ROS node
+drops those values unless `allow_simulated:=true`, and even then publishes
+them only under `simulated/` topics (see `ros2/ucap_sensor/README.md`). The
+`ucap` image contains none of this code (`UCAP_SIMULATE_SENSORS` is
+unset). Reflash `ucap` before using real sensors.
 
 PlatformIO has no generic G474CE board, so `platformio.ini` uses the
 `weact_g474ceu6` definition (same chip and variant folder) with the variant's
@@ -69,6 +79,7 @@ D1 (PA5) is off during normal running and lights only at key moments:
 | Host opens the USB port (ROS node, `cap_plot.py`, a terminal) | two quick blinks |
 | Host closes the port | one long blink |
 | Entering DFU via `B` | solid, stays on in the bootloader |
+| `ucap_sim` firmware booted | three slow blinks |
 
 Host connection is the CDC DTR line, which pyserial and terminals raise on open.
 

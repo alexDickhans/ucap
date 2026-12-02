@@ -7,6 +7,9 @@
 #include "lis3mdl.h"
 #include "stat_led.h"
 #include "tof_vl53l5cx.h"
+#if UCAP_SIMULATE_SENSORS
+#include "sim_sensors.h"
+#endif
 
 #include <Arduino.h>
 
@@ -49,6 +52,14 @@ void setup() {
   cap_sense_init();
   adc_diag_init();
   dma_copy_init();
+
+#if UCAP_SIMULATE_SENSORS
+  /* FAKE sensors: never touch the real I2C devices in this build, so real
+   * and simulated data can't mix. */
+  Serial.println(F("!!! SIMULATED-SENSOR FIRMWARE (env:ucap_sim) !!!"));
+  Serial.println(F("!!! mag and ToF values are FAKE; lines start with SIM=mag,tof !!!"));
+  stat_led_event(LedEvent::Simulated);
+#else
   ucap_i2c_init();
 
   static Lis3mdl mag(ucap_bus(BUS_MAG));
@@ -71,6 +82,7 @@ void setup() {
   for (unsigned i = 0; i < g_tof.presentCount(); ++i) {
     stat_led_event(LedEvent::SensorFound);
   }
+#endif
 
   stat_led_boot_end();
 }
@@ -82,19 +94,33 @@ void loop() {
   CapSample cap = cap_sense_measure();
   AdcDiagSample adc = adc_diag_read();
   MagSample mag{};
+  TofFrame *frames = g_tof_frames;
+  const uint32_t now = millis();
+#if UCAP_SIMULATE_SENSORS
+  mag = sim_mag_read(now);
+  for (unsigned i = 0; i < TofBank::kMax; ++i) {
+    (void)sim_tof_poll(i, now, frames[i]);
+  }
+  const auto tof_present = [](unsigned) { return true; };
+#else
   if (g_mag) {
     mag = g_mag->read();
   }
-
-  TofFrame *frames = g_tof_frames;
   for (unsigned i = 0; i < TofBank::kMax; ++i) {
     (void)g_tof.poll(i, frames[i]);
   }
+  const auto tof_present = [](unsigned i) { return g_tof.present(i); };
+#endif
 
-  const uint32_t now = millis();
   if (now - g_last_print_ms >= 200) {
     g_last_print_ms = now;
 
+#if UCAP_SIMULATE_SENSORS
+    /* First token marks every line carrying FAKE values. */
+    Serial.print(F("SIM="));
+    Serial.print(SIM_SOURCES);
+    Serial.print(' ');
+#endif
     Serial.print(F("C_fF="));
     if (cap.valid) {
       Serial.print(cap.capacitance_f * 1e15f, 1);
@@ -122,7 +148,7 @@ void loop() {
       Serial.print(F(" tof"));
       Serial.print(i);
       Serial.print('=');
-      if (!g_tof.present(i)) {
+      if (!tof_present(i)) {
         Serial.print(F("-"));
       } else if (!frames[i].valid) {
         Serial.print(F("wait"));

@@ -40,6 +40,8 @@ Pattern pattern_for(LedEvent e) {
     return {1, 120, 180};
   case LedEvent::HostConnected:
     return {2, 70, 90};
+  case LedEvent::Simulated:
+    return {3, 300, 300};
   case LedEvent::HostDisconnected:
   default:
     return {1, 400, 200};
