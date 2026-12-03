@@ -2,7 +2,9 @@
 
 How uCap measures the capacitance of its sense electrode, from the circuit to
 the number on the wire. Code: `firmware/src/cap_sense.cpp`,
-`firmware/include/cap_sense.h`.
+`firmware/include/cap_sense.h`. The circuit side, resolution and noise
+analysis are also covered in
+[`docs/electrical/capacitance.md`](../electrical/capacitance.md).
 
 ## Circuit
 

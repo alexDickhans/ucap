@@ -115,6 +115,13 @@ getting started, architecture, every firmware module, the capacitance
 measurement, the USB serial protocol, the ROS 2 node's parameters and topics,
 the host tools, development recipes and troubleshooting.
 
+## Electrical and microcontroller
+
+[`docs/electrical/`](docs/electrical/README.md) documents every circuit on
+the board (power, USB, I2C, SWD, the sense front end), the STM32G474 pin
+map, clocks and peripheral setup, and how the capacitance measurement gets
+its resolution (9.62 fF per timer tick, ~28 fF noise per averaged report).
+
 ## Mechanical
 
 Drawings and design notes for enclosures and mounts live in

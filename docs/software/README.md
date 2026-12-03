@@ -2,7 +2,8 @@
 
 The software reference for uCap v1: the STM32G474 firmware, the USB serial
 protocol it speaks, the ROS 2 host node, and the bench tools. Hardware is
-covered in the top-level [`README.md`](../../README.md) and the
+covered in the top-level [`README.md`](../../README.md), the
+[electrical reference](../electrical/README.md) and the
 [mechanical reference](../mechanical/README.md).
 
 | Document | What it covers |
