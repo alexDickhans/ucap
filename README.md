@@ -108,6 +108,13 @@ PlatformIO firmware for the STM32G474 lives in [`firmware/`](firmware/README.md)
 
 [`ros2/ucap_sensor/`](ros2/ucap_sensor/README.md) is an `ament_python` node that reads the board’s USB CDC telemetry (115200) and publishes capacitance, ADC, magnetometer, and ToF topics.
 
+## Software documentation
+
+The full software reference is in [`docs/software/`](docs/software/README.md):
+getting started, architecture, every firmware module, the capacitance
+measurement, the USB serial protocol, the ROS 2 node's parameters and topics,
+the host tools, development recipes and troubleshooting.
+
 ## Mechanical
 
 Drawings and design notes for enclosures and mounts live in
