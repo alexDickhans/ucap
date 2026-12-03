@@ -15,6 +15,9 @@ in `README.md`, the firmware in `firmware/README.md`, and the ROS 2 host in
   - `tools/flash.sh` — USB DFU flasher. `tools/ucap_check.py` — board check
     page (ToF depth images, mag, capacitance). `tools/cap_plot.py` — live graph.
 - `ros2/ucap_sensor/` — ament_python node reading the USB CDC telemetry.
+- `docs/software/` — software reference (architecture, firmware modules,
+  wire protocol, ROS node, tools, troubleshooting). Update it with code
+  changes that affect what it describes.
 - `docs/electrical/` — electrical and microcontroller reference: power,
   interfaces, STM32G474 setup, and the capacitance measurement and its
   resolution. `netlist.md` is generated from `ucap/ucap.kicad_sch` by
